@@ -1,0 +1,15 @@
+{
+  "name": "supply-chain-optimizer",
+  "version": "1.0.0",
+  "private": true,
+  "description": "Browser-only supply chain optimisation tool: upload data, explore it, write your own objective and constraints, solve with HiGHS, get recommendations.",
+  "license": "MIT",
+  "scripts": {
+    "start": "npx --yes http-server -c-1 -p 8080 .",
+    "test": "node --test test/*.test.js"
+  },
+  "devDependencies": {
+    "highs": "1.16.0",
+    "papaparse": "5.4.1"
+  }
+}
