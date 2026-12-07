@@ -1,893 +1,391 @@
 <!DOCTYPE html>
 <html lang="en">
 <head>
-<meta charset="utf-8">
-<meta name="viewport" content="width=device-width,initial-scale=1">
-<title>Supply Chain Optimizer</title>
-<link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600&family=Space+Grotesk:wght@500;600&display=swap" rel="stylesheet">
-<style>
-/* VOICE: an engineering datasheet for a working optimisation bench; exact, calm, no decoration.
-   IDEA: a model spec sheet you fill in row by row, with the solver's answer printed beside it.
-   PICTURE: the live result panel (status, objective, bars of the plan vs history) is the picture.
-   COLOUR and TYPE: cobalt title strip, white sheet, pale cobalt zones, black ink; Space Grotesk 600 + Inter.
-   LAYOUT: strip, then data+templates band, then builder left / sticky results right; stacks under 1100px. */
-:root{color-scheme:light dark;--bg:light-dark(#fff,#0a0d18);--ink:light-dark(#0b0d12,#e7eaf4);--mute:light-dark(#596075,#9ba4bb);--zone:light-dark(#eef2ff,#111733);--line:light-dark(#d3d9ea,#273153);--cob:light-dark(#1240e0,#6b88ff);--cobDeep:light-dark(#0b2a9e,#2a3f9a);--ok:light-dark(#0a7a3a,#4cc38a);--bad:light-dark(#b3261e,#ff8a80);--warn:light-dark(#8a5a00,#f2c14e);--field:light-dark(#fff,#0d1226)}
-:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
-*{box-sizing:border-box;min-width:0}
-html{scroll-padding-top:64px}body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.55 Inter,system-ui,sans-serif;overflow-x:clip}
-h1,h2,h3{font-family:"Space Grotesk",Inter,sans-serif;font-weight:600;line-height:1.1;margin:0;text-wrap:balance}
-h2{font-size:22px}h3{font-size:17px}
-.band{padding:clamp(20px,3vw,40px) max(4vw,16px)}
-.wrap{max-width:1440px;margin:0 auto}
-.mute{color:var(--mute)}.small{font-size:14px}.tiny{font-size:13px}
-pre,.scroll{overflow-x:auto}code,.mono{font-family:ui-monospace,"SF Mono",Menlo,Consolas,monospace;font-size:14px}code{overflow-wrap:anywhere}
-button,input,select,textarea{font:inherit;color:inherit}
-input,select,textarea{font-size:16px;min-height:44px;padding:8px 10px;border:1px solid var(--line);border-radius:6px;background:var(--field);width:100%}
-input:focus-visible,select:focus-visible,textarea:focus-visible,button:focus-visible{outline:2px solid var(--cob);outline-offset:1px}
-.btn{min-height:44px;padding:8px 14px;border-radius:6px;border:1px solid var(--line);background:var(--field);cursor:pointer;font-weight:500;white-space:nowrap}
-.btn:hover{border-color:var(--cob)}.btn.pri{background:var(--cob);border-color:var(--cob);color:#fff}.btn.ghost{border-color:transparent;background:none}
-.btn.sm{min-height:36px;padding:4px 10px;font-size:14px}
-@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
-table{border-collapse:collapse;width:100%;font-size:14px}th,td{padding:7px 10px;border-bottom:1px solid var(--line);text-align:left;vertical-align:top}th{font-weight:600;color:var(--mute);font-size:13px}td.n,th.n{text-align:right;font-variant-numeric:tabular-nums;white-space:nowrap}
-@media(max-width:600px){table{font-size:13px}.stack thead{display:none}.stack tr{display:grid;padding-block:10px}.stack td{display:flow-root;border:0;padding:3px 0;padding-inline-start:8em;text-align:start}.stack td::before{content:attr(data-l);float:inline-start;width:7.5em;margin-inline-start:-8em;white-space:normal;color:var(--mute)}.stack td:empty{display:none}}
-</style>
-<script>new MutationObserver(()=>{for(const c of document.querySelectorAll('.stack td:not([data-l])')){let i=0,p=c;while(p=p.previousElementSibling)i+=p.colSpan;c.dataset.l=c.closest('table').rows[0].cells[i]?.textContent||''}}).observe(document,{childList:true,subtree:true})</script>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1">
+  <title>Supply Chain Optimizer · An Interactive Visual Essay</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Fraunces:ital,opsz,wght@0,9..144,600;0,9..144,700;1,9..144,600&family=Inter:wght@400;500;600&family=JetBrains+Mono:wght@400;500;600&family=Space+Grotesk:wght@500;600;700&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="styles.css">
 </head>
 <body>
 
-<style>
-.strip{background:var(--cob);color:#fff;padding:18px max(4vw,16px)}
-.strip .wrap{display:flex;flex-wrap:wrap;gap:12px 24px;align-items:center;justify-content:space-between}
-.strip h1{font-size:clamp(26px,3.4vw,38px)}
-.strip p{margin:4px 0 0;opacity:.9;max-width:62ch;font-size:15px}
-.pill{display:inline-flex;align-items:center;gap:8px;padding:6px 12px;border-radius:999px;background:rgba(255,255,255,.14);font-weight:600;font-size:14px;white-space:nowrap}
-.dot{width:9px;height:9px;border-radius:50%;background:#fff;flex:none}
-.pill[data-s=ok] .dot{background:#5ff0a0}.pill[data-s=bad] .dot{background:#ff9a8f}.pill[data-s=busy] .dot{background:#ffe27a}
-</style>
-<header class="strip"><div class="wrap">
-  <div><h1>Supply chain optimizer</h1><p>Upload a dataset, shape it into a model, write your own objective and constraints, and solve it here in the browser. Your data never leaves this page.</p></div>
-  <div class="pill" id="pill" data-s="busy"><span class="dot"></span><span id="pillTxt">Loading solver…</span></div>
-</div></header>
-
-<style>
-.nav{position:sticky;top:0;z-index:4;background:var(--bg);border-bottom:1px solid var(--line)}
-.nav .scroll{display:flex;gap:4px;padding:0 max(4vw,16px);max-width:1440px;margin:0 auto}
-.nav a{flex:none;display:flex;align-items:center;gap:8px;min-height:48px;padding:0 12px;color:var(--ink);text-decoration:none;font-weight:500;font-size:15px;border-bottom:3px solid transparent}
-.nav a:hover{border-bottom-color:var(--cob)}.nav a b{font-family:"Space Grotesk",sans-serif;color:var(--cob)}
-@media(max-width:900px){.nav{position:static}}
-.top{background:var(--zone);border-bottom:1px solid var(--line)}
-.topg{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1.4fr);gap:24px;align-items:start}
-@media(max-width:900px){.topg{grid-template-columns:minmax(0,1fr)}}
-.stageH{display:flex;flex-wrap:wrap;gap:6px 16px;align-items:baseline;margin-bottom:6px}
-.stageH h2{font-size:clamp(24px,2.6vw,30px)}
-.tpls{display:grid;grid-template-columns:repeat(auto-fill,minmax(190px,1fr));gap:10px;margin:12px 0 26px}
-.tpl{all:unset;box-sizing:border-box;cursor:pointer;padding:12px 14px;border:1px solid var(--line);border-radius:8px;background:var(--bg);display:block}
-.tpl:focus-visible{outline:2px solid var(--cob)}.tpl:hover{border-color:var(--cob)}
-.tpl[aria-pressed=true]{border-color:var(--cob);box-shadow:inset 0 0 0 1px var(--cob)}
-.tpl b{font-family:"Space Grotesk",sans-serif;font-weight:600;display:block;margin-bottom:3px}
-.tpl span{font-size:13px;color:var(--mute);line-height:1.4;display:block}
-.drop{margin-top:12px;border:1.5px dashed var(--line);border-radius:8px;padding:16px;background:var(--bg);display:grid;gap:8px}
-.drop.over{border-color:var(--cob);background:var(--zone)}
-.drop .row{display:flex;flex-wrap:wrap;gap:8px;align-items:center}
-.bar{height:6px;border-radius:3px;background:var(--line);overflow:hidden}.bar i{display:block;height:100%;width:0;background:var(--cob)}
-.dq{margin-top:12px;border:1px solid var(--line);border-radius:8px;background:var(--bg);max-height:330px;overflow:auto}
-.dq th{position:sticky;top:0;background:var(--bg)}
-</style>
-<nav class="nav" aria-label="Stages"><div class="scroll">
-  <a href="#stage-data"><b>1</b>Data</a><a href="#stage-explore"><b>2</b>Explore</a><a href="#stage-optimise"><b>3</b>Optimise</a><a href="#stage-recommend"><b>4</b>Recommend</a>
-</div></nav>
-
-<section class="band top" id="stage-data"><div class="wrap">
-  <div class="stageH"><h2>1 · Data</h2><span class="mute small">Load the dataset and check its quality before modelling.</span></div>
-  <div class="topg">
-    <div>
-      <div class="drop" id="drop">
-        <div class="row"><label class="btn pri" for="file" style="display:inline-flex;align-items:center">Upload CSV</label><input type="file" id="file" accept=".csv,.txt,text/csv" hidden><span class="small mute">or drop a file here · any size your browser can hold</span></div>
-        <div id="dataInfo" class="small">Loading the sample…</div>
-        <div class="bar" id="pbar" hidden><i></i></div>
-      </div>
-      <div id="dqNotes" class="small" style="margin-top:12px"></div>
-    </div>
-    <div>
-      <h3>Data quality and the names to use in formulas</h3>
-      <p class="hint" style="margin-top:2px">Tap a name to insert it into the formula box you were last editing.</p>
-      <div class="dq" id="colList"></div>
-    </div>
+  <!-- Floating Color Orbs Behind Frosted Glass Panels -->
+  <div class="ambient-canvas" aria-hidden="true">
+    <div class="orb orb-1"></div>
+    <div class="orb orb-2"></div>
+    <div class="orb orb-3"></div>
+    <div class="orb orb-4"></div>
   </div>
-</div></section>
 
-<style>
-.exg{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:28px;margin-top:16px}
-@media(max-width:900px){.exg{grid-template-columns:minmax(0,1fr)}}
-.tiles{display:grid;grid-template-columns:repeat(auto-fit,minmax(170px,1fr));gap:10px;margin-top:14px}
-.tile{border:1px solid var(--line);border-radius:8px;padding:12px 14px}
-.tile .t{font-size:13px;color:var(--mute)}.tile .v{font-family:"Space Grotesk",sans-serif;font-weight:600;font-size:clamp(22px,2.4vw,28px);font-variant-numeric:tabular-nums;line-height:1.15;margin-top:2px}.tile .s{font-size:13px;color:var(--mute)}
-.ctl{display:flex;flex-wrap:wrap;gap:8px;align-items:end}.ctl>div{flex:1 1 150px}
-.hist{display:flex;align-items:flex-end;gap:2px;height:180px;margin-top:12px;border-bottom:1px solid var(--ink)}
-.hist span{flex:1 1 0;background:var(--cob);border-radius:3px 3px 0 0;min-height:1px}
-.hist span:hover{background:var(--cobDeep)}
-.hax{display:flex;justify-content:space-between;font-size:13px;color:var(--mute);margin-top:4px;font-variant-numeric:tabular-nums}
-.insight{margin-top:10px;font-size:15px;border-left:3px solid var(--cob);padding:4px 0 4px 12px}
-</style>
-<section class="band" id="stage-explore"><div class="wrap">
-  <div class="stageH"><h2>2 · Explore</h2><span class="mute small">Find where the problems are before you optimise.</span></div>
-  <div class="ctl" style="max-width:720px"><div><label class="lbl" for="exF">Only rows where <span class="mute">(optional)</span></label><input id="exF" class="ex" placeholder='Order_Status != "CANCELED"' spellcheck="false" autocomplete="off"></div></div>
-  <div class="tiles" id="tiles"></div>
-  <div class="exg">
-    <div>
-      <h3>Breakdown</h3>
-      <div class="ctl"><div><label class="lbl" for="exD">By</label><select id="exD"></select></div><div><label class="lbl" for="exS">Show</label><select id="exS"><option value="mean">Average of</option><option value="sum">Total of</option><option value="count">Number of rows</option></select></div><div><label class="lbl" for="exM">Measure</label><select id="exM"></select></div></div>
-      <div class="bars" id="exBars" style="margin-top:12px"></div>
-      <div id="exIns"></div>
-    </div>
-    <div>
-      <h3>Distribution</h3>
-      <div class="ctl"><div><label class="lbl" for="exH">Of</label><select id="exH"></select></div></div>
-      <div class="hist" id="exHist" role="img"></div><div class="hax" id="exHax"></div>
-      <div id="exHins"></div>
-    </div>
-  </div>
-</div></section>
-
-<style>
-.main{display:grid;grid-template-columns:minmax(0,1.05fr) minmax(0,1fr);gap:28px;align-items:start}
-@media(max-width:1100px){.main{grid-template-columns:minmax(0,1fr)}}
-.step{border-top:2px solid var(--ink);padding-top:14px;margin-bottom:34px}.step:first-child{border-top:0;padding-top:0}
-.step>header{display:flex;flex-wrap:wrap;justify-content:space-between;gap:8px;align-items:baseline;margin-bottom:12px}
-.lbl{display:block;font-size:13px;font-weight:600;margin:12px 0 4px}
-.hint{font-size:13px;color:var(--mute);margin:4px 0 0}
-.ex{font-family:ui-monospace,"SF Mono",Menlo,Consolas,monospace;font-size:15px}
-.chips{display:flex;flex-wrap:wrap;gap:6px;align-items:center}
-.chip{display:inline-flex;align-items:center;gap:2px;padding:2px 2px 2px 10px;border-radius:999px;background:var(--zone);border:1px solid var(--line);font-size:14px;font-family:ui-monospace,Menlo,monospace}
-.chip button{all:unset;cursor:pointer;width:28px;height:28px;display:grid;place-items:center;border-radius:50%;color:var(--mute)}.chip button:hover{color:var(--bad)}
-.chips select{width:auto;min-height:36px;font-size:14px;padding:4px 8px}
-.grid{display:grid;gap:8px}
-.r-agg{display:grid;grid-template-columns:minmax(0,1fr) 110px minmax(0,1.4fr) 44px;gap:6px;align-items:center}
-.r-der{display:grid;grid-template-columns:minmax(0,.7fr) minmax(0,1.6fr) 44px;gap:6px;align-items:center}
-.r-par{display:grid;grid-template-columns:minmax(0,.8fr) minmax(0,1.3fr) minmax(0,1.3fr) 44px;gap:6px;align-items:center}
-@media(max-width:600px){.r-agg,.r-par{grid-template-columns:minmax(0,1fr) minmax(0,1fr) 44px}.r-agg>:nth-child(3),.r-par>:nth-child(3){grid-column:1/3}.r-agg>:nth-child(4),.r-par>:nth-child(4){grid-column:3;grid-row:1}}
-.x{all:unset;cursor:pointer;width:44px;height:44px;display:grid;place-items:center;border-radius:6px;color:var(--mute);font-size:20px}.x:hover{color:var(--bad);background:var(--zone)}
-.tag{display:inline-block;font-size:12px;font-weight:600;padding:1px 7px;border-radius:4px;background:light-dark(#fff3cd,#3a2e05);color:var(--warn);vertical-align:1px}
-.prev{margin-top:12px;border:1px solid var(--line);border-radius:8px;max-height:260px;overflow:auto}
-.prev table{font-size:13px}.prev th{position:sticky;top:0;background:var(--zone)}
-</style>
-<main class="band" id="stage-optimise" style="background:var(--zone);border-top:1px solid var(--line)"><div class="wrap">
-<div class="stageH"><h2>3 · Optimise</h2><span class="mute small">Start from a template for the DataCo data, or Blank for any dataset. Every part stays editable.</span></div>
-<div class="tpls" id="tpls"></div>
-<div class="main">
-<div id="builder" style="background:var(--bg);border:1px solid var(--line);border-radius:10px;padding:18px clamp(14px,2vw,22px) 4px">
-
-  <section class="step">
-    <header><h2>3a · Shape the model table</h2><span class="small mute" id="tblMeta"></span></header>
-    <p class="mute small" style="margin:0">Each row of this table becomes one decision variable <b>x</b>. Group raw rows to the level you decide at, such as region × shipping mode.</p>
-    <label class="lbl" for="f-filter">Keep rows where <span class="mute">(optional)</span></label>
-    <input id="f-filter" class="ex" data-k="prep.filter" placeholder='Order_Status != "CANCELED"' autocomplete="off" spellcheck="false">
-    <span class="lbl">Group by</span>
-    <div class="chips" id="gbChips"></div>
-    <span class="lbl">Summaries per group</span>
-    <div class="grid" id="aggs"></div>
-    <button class="btn sm" data-act="add-agg" style="margin-top:6px">+ Summary</button>
-    <span class="lbl">Calculated fields <span class="mute">(per row of the model table)</span></span>
-    <div class="grid" id="ders"></div>
-    <button class="btn sm" data-act="add-der" style="margin-top:6px">+ Calculated field</button>
-    <div class="prev" id="prev"></div>
-  </section>
-
-  <section class="step">
-    <header><h2>3b · Assumptions</h2><span class="tag">Assumed inputs</span></header>
-    <p class="mute small" style="margin:0">Numbers that aren't in the data, such as costs, capacities and targets. Use the name in any formula. A value can be a number or a lookup table like <code>{"Same Day": 15, "Standard Class": 4}</code>, which you read with <code>name[Column]</code>.</p>
-    <div class="grid" id="pars" style="margin-top:10px"></div>
-    <button class="btn sm" data-act="add-par" style="margin-top:6px">+ Assumption</button>
-  </section>
-
-  <section class="step">
-    <header><h2>3c · Objective and constraints</h2></header>
-    <div style="background:var(--zone);border-radius:8px;padding:10px 12px">
-      <div class="small" style="font-weight:600;margin-bottom:6px">Fields you can use · tap to insert into the box you were editing</div>
-      <div class="chips" id="fieldChips"></div>
-    </div>
-
-    <h3 style="margin-top:18px">Decision variable</h3>
-    <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:8px">
-      <div><label class="lbl" for="m-vl">Name</label><input id="m-vl" data-k="model.varLabel" placeholder="Units shipped"></div>
-      <div><label class="lbl" for="m-vt">Type</label><select id="m-vt" data-k="model.varType"><option value="continuous">Continuous</option><option value="integer">Whole number</option><option value="binary">Yes / no (0 or 1)</option></select></div>
-      <div><label class="lbl" for="m-lb">Lower bound per row</label><input id="m-lb" class="ex" data-k="model.lb" placeholder="0" spellcheck="false"></div>
-      <div><label class="lbl" for="m-ub">Upper bound per row</label><input id="m-ub" class="ex" data-k="model.ub" placeholder="no limit" spellcheck="false"></div>
-    </div>
-
-    <h3 style="margin-top:20px">Objective</h3>
-    <div style="display:grid;grid-template-columns:150px minmax(0,1fr);gap:8px;align-items:end">
-      <div><label class="lbl" for="m-sense">Goal</label><select id="m-sense" data-k="model.sense"><option value="min">Minimise</option><option value="max">Maximise</option></select></div>
-      <div><label class="lbl" for="m-obj">Σ over rows of ( this × x )</label><input id="m-obj" class="ex" data-k="model.objective" placeholder="cost_per_unit + late_penalty * late_rate" spellcheck="false"></div>
-    </div>
-    <p class="hint">For several goals at once, add them with weights from your assumptions, e.g. <code>cost + w_late * late_rate</code>.</p>
-
-    <h3 style="margin-top:20px">Constraints</h3>
-    <p class="hint" style="margin-top:2px">Each one reads: <b>for each</b> group → Σ over rows that pass the filter of ( coefficient × x ) <b>≤ / ≥ / =</b> right-hand side. The right-hand side can summarise the group's rows with <code>sum()</code>, <code>mean()</code>, <code>min()</code>, <code>max()</code> or <code>count()</code>.</p>
-    <div class="grid" id="cons" style="gap:12px;margin-top:10px"></div>
-    <button class="btn sm" data-act="add-con" style="margin-top:8px">+ Constraint</button>
-
-    <details style="margin-top:20px"><summary><b>Written-out formulation</b> <span class="mute small">· for your report</span></summary><div id="formul" class="small" style="margin-top:8px"></div></details>
-    <details style="margin-top:10px"><summary><b>Solver input (LP format)</b></summary><div style="margin-top:8px"><button class="btn sm" data-act="copy-lp">Copy</button><pre id="lpTxt" class="mono" style="max-height:300px;overflow:auto;background:var(--zone);padding:10px;border-radius:6px;font-size:12.5px"></pre></div></details>
-
-    <div style="display:flex;flex-wrap:wrap;gap:8px;margin-top:20px">
-      <button class="btn" data-act="copy-model">Copy model (JSON)</button>
-      <button class="btn" data-act="open-load">Paste a model</button>
-      <button class="btn" data-act="restore" id="restoreBtn" hidden>Restore my last model</button>
-    </div>
-    <details style="margin-top:14px"><summary><b>Formula cheat sheet</b></summary>
-      <div class="small" style="margin-top:8px;display:grid;gap:4px">
-        <div><code>+ - * / ^</code> arithmetic · <code>== != &lt; &gt; &lt;= &gt;=</code> compare · <code>and or not</code></div>
-        <div><code>cond ? a : b</code> or <code>if(cond, a, b)</code> · <code>in(Market, "Europe", "LATAM")</code> · <code>contains(Category_Name, "golf")</code></div>
-        <div><code>abs round(x, 2) floor ceil sqrt log exp min(a, b) max(a, b) coalesce(x, 0)</code></div>
-        <div>Column names: spaces and symbols become <code>_</code>; or wrap the original in backticks: <code>`Order Item Quantity`</code></div>
-        <div>Right-hand sides see each field as a list for the group: <code>sum(units * late_rate)</code>, <code>0.9 * sum(units)</code>, <code>count()</code></div>
-      </div>
-    </details>
-  </section>
-</div>
-
-<style>
-.res{position:sticky;top:60px;border:1px solid var(--line);border-radius:10px;overflow:hidden;background:var(--bg)}
-@media(max-width:1100px){.res{position:static}}
-.resHead{padding:16px 18px;background:var(--zone);border-bottom:1px solid var(--line)}
-.big{font-family:"Space Grotesk",sans-serif;font-weight:600;font-size:clamp(30px,4vw,44px);line-height:1;margin-top:6px;font-variant-numeric:tabular-nums}
-.kpis{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:8px;margin-top:12px}
-@media(max-width:520px){.kpis{grid-template-columns:repeat(2,minmax(0,1fr))}}
-.kpi{font-size:13px;color:var(--mute)}.kpi b{display:block;font-size:18px;color:var(--ink);font-variant-numeric:tabular-nums;font-family:"Space Grotesk",sans-serif}
-.resBody{padding:14px 18px 18px;max-height:calc(100vh - 260px);overflow:auto}
-@media(max-width:1100px){.resBody{max-height:none}}
-.err{border-left:3px solid var(--bad);background:light-dark(#fdecea,#2a0f0d);padding:10px 12px;border-radius:4px;font-size:14px;margin-bottom:12px;white-space:pre-wrap}
-.note{border-left:3px solid var(--warn);background:light-dark(#fff8e1,#2a2207);padding:10px 12px;border-radius:4px;font-size:14px;margin-bottom:12px}
-.bars{display:grid;gap:3px;margin-top:8px}
-.brow{display:grid;grid-template-columns:minmax(0,11em) minmax(0,1fr) 5.5em;gap:8px;align-items:center;font-size:13px;padding:2px 0}
-.brow:hover{background:var(--zone)}
-.brow .nm{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
-.track{position:relative;height:16px}
-.track .b{position:absolute;left:0;top:2px;height:12px;background:var(--cob);border-radius:0 4px 4px 0}
-.track .h{position:absolute;top:-1px;width:2px;height:18px;background:var(--ink);border-radius:1px;box-shadow:0 0 0 1px var(--bg)}
-.brow .v{text-align:right;font-variant-numeric:tabular-nums;white-space:nowrap}
-.legend{display:flex;flex-wrap:wrap;gap:14px;font-size:13px;color:var(--mute);align-items:center}
-.sw{display:inline-block;width:14px;height:10px;background:var(--cob);border-radius:2px;margin-right:5px;vertical-align:-1px}.tk{display:inline-block;width:2px;height:14px;background:var(--ink);margin-right:6px;vertical-align:-3px}
-.bd{font-size:12px;font-weight:600;padding:1px 6px;border-radius:4px;white-space:nowrap}.bd.on{background:var(--cob);color:#fff}.bd.off{color:var(--mute);border:1px solid var(--line)}
-.secH{display:flex;flex-wrap:wrap;gap:8px;justify-content:space-between;align-items:center;margin:20px 0 6px}
-.dock{display:none}
-@media(max-width:600px){.cgrid{grid-template-columns:minmax(0,1fr) 76px!important}.cgrid>div:nth-child(1),.cgrid>div:nth-child(4){grid-column:1/-1}}
-@media(max-width:1100px){.dock{display:flex;position:fixed;left:12px;right:12px;bottom:12px;z-index:5;gap:10px;align-items:center;justify-content:space-between;padding:8px 8px 8px 14px;border-radius:10px;background:var(--cobDeep);color:#fff;box-shadow:0 6px 24px rgba(0,0,0,.25);font-size:14px}.dock .btn{background:#fff;color:#0b2a9e;border:0}body{padding-bottom:72px}}
-</style>
-<aside class="res" id="results" aria-live="polite">
-  <div class="resHead">
-    <div class="small mute" id="rStatus">Waiting for data</div>
-    <div class="big" id="rObj">—</div>
-    <div class="small mute" id="rObjLbl"></div>
-    <div class="kpis">
-      <div class="kpi">Decisions<b id="kN">—</b></div>
-      <div class="kpi">Constraints<b id="kC">—</b></div>
-      <div class="kpi">Binding<b id="kB">—</b></div>
-      <div class="kpi">Solve time<b id="kT">—</b></div>
-    </div>
-  </div>
-  <div class="resBody">
-    <div id="rMsg"></div>
-    <div id="rPlan"></div>
-    <div id="rCons"></div>
-    <div id="rVars"></div>
-    <p class="tiny mute" id="solverNote" style="margin-top:16px"></p>
-  </div>
-</aside>
-</div></div></main>
-
-<style>
-.recg{display:grid;grid-template-columns:minmax(0,1.15fr) minmax(0,1fr);gap:32px;align-items:start;margin-top:14px}
-@media(max-width:1000px){.recg{grid-template-columns:minmax(0,1fr)}}
-.rec h3{margin:22px 0 8px}.rec h3:first-child{margin-top:0}
-.rec ol,.rec ul{margin:0;padding-left:20px}.rec li{margin:5px 0}
-.lead{font-size:clamp(18px,1.8vw,21px);line-height:1.4;font-family:"Space Grotesk",sans-serif;font-weight:500;text-wrap:balance}
-.card{border:1px solid var(--line);border-radius:10px;padding:16px 18px}
-.card+.card{margin-top:18px}
-.sw2{display:grid;grid-template-columns:minmax(0,1.3fr) repeat(3,minmax(0,1fr));gap:6px;align-items:end}
-@media(max-width:520px){.sw2{grid-template-columns:repeat(2,minmax(0,1fr))}}
-.up{color:var(--ok)}.dn{color:var(--bad)}
-</style>
-<section class="band" id="stage-recommend"><div class="wrap">
-  <div class="stageH"><h2>4 · Recommendations</h2><span class="mute small">Written from the latest solve. Assumed inputs are flagged; results are scenarios, not actual savings.</span></div>
-  <div class="recg">
-    <div class="rec">
-      <div style="display:flex;justify-content:flex-end;margin-bottom:6px"><button class="btn sm" data-act="copy-rec">Copy as text for your report</button></div>
-      <div id="rec"><p class="mute">Solve a model in stage 3 to see recommendations.</p></div>
-    </div>
-    <div>
-      <div class="card">
-        <h3>Scenarios</h3>
-        <p class="hint" style="margin-top:2px">Save the current solve, change an assumption, save again, and compare them side by side.</p>
-        <div style="display:flex;gap:8px;margin-top:10px"><input id="scName" placeholder="Scenario name" aria-label="Scenario name"><button class="btn pri" data-act="save-scen">Save</button></div>
-        <div id="scen" style="margin-top:12px"></div>
-      </div>
-      <div class="card">
-        <h3>Sensitivity sweep</h3>
-        <p class="hint" style="margin-top:2px">Re-solve across a range of one assumption to see how the best objective responds.</p>
-        <div class="sw2" style="margin-top:10px">
-          <div><label class="lbl" for="swP">Assumption</label><select id="swP"></select></div>
-          <div><label class="lbl" for="swA">From</label><input id="swA" inputmode="decimal"></div>
-          <div><label class="lbl" for="swB">To</label><input id="swB" inputmode="decimal"></div>
-          <div><label class="lbl" for="swN">Steps</label><input id="swN" inputmode="numeric" value="7"></div>
+  <!-- Editorial Hero Header -->
+  <header class="hero">
+    <div class="wrap hero-grid">
+      <div>
+        <div class="hero-kicker">
+          <span class="comic-badge">Interactive Visual Essay</span>
+          <div class="pill" id="pill" data-s="busy"><span class="dot"></span><span id="pillTxt">Loading solver…</span></div>
+          <button class="theme-btn" id="themeToggle" type="button" aria-label="Toggle color theme">☾ Dark</button>
         </div>
-        <button class="btn" data-act="sweep" style="margin-top:10px">Run sweep</button>
-        <div id="sweep" style="margin-top:12px"></div>
+        <h1>How to Untangle a Supply Chain</h1>
+        <p class="hero-sub">Scroll through your logistics data like a visual story: inspect messy rows, spot delivery bottlenecks, and run a live mathematical solver right inside your browser.</p>
+      </div>
+
+      <!-- Editorial Cartoon Illustration -->
+      <div class="apple-glass hero-art">
+        <svg viewBox="0 0 460 230" fill="none" xmlns="http://www.w3.org/2000/svg" role="img" aria-label="Cartoon illustration of a supply chain delivery truck, crates, and optimization route">
+          <path d="M35 182 C 110 182, 115 95, 210 95 C 305 95, 295 168, 415 168" stroke="#141824" stroke-width="4" stroke-dasharray="9 7" stroke-linecap="round"/>
+          <circle cx="35" cy="182" r="9" fill="#06d6a0" stroke="#141824" stroke-width="2.5"/>
+          <circle cx="210" cy="95" r="9" fill="#ffbe0b" stroke="#141824" stroke-width="2.5"/>
+          <circle cx="415" cy="168" r="10" fill="#ff5d3b" stroke="#141824" stroke-width="2.5"/>
+
+          <!-- Warehouse Crates -->
+          <rect x="24" y="112" width="44" height="44" rx="6" fill="#ffbe0b" stroke="#141824" stroke-width="2.5"/>
+          <path d="M24 128 H68 M46 112 V156" stroke="#141824" stroke-width="2"/>
+          <rect x="52" y="80" width="36" height="36" rx="6" fill="#06d6a0" stroke="#141824" stroke-width="2.5"/>
+          <path d="M52 94 H88" stroke="#141824" stroke-width="2"/>
+
+          <!-- Delivery Truck -->
+          <g transform="translate(152, 34)">
+            <rect x="0" y="12" width="76" height="50" rx="8" fill="#2554e8" stroke="#141824" stroke-width="2.5"/>
+            <text x="14" y="42" fill="#ffffff" font-family="Space Grotesk, sans-serif" font-weight="700" font-size="14">OPT-01</text>
+            <path d="M76 26 H102 C108 26 112 30 112 36 V62 H76 Z" fill="#ff5d3b" stroke="#141824" stroke-width="2.5"/>
+            <rect x="83" y="32" width="20" height="15" rx="3" fill="#e0f2fe" stroke="#141824" stroke-width="2"/>
+            <circle cx="24" cy="64" r="12" fill="#141824"/>
+            <circle cx="24" cy="64" r="5" fill="#fbf7ef"/>
+            <circle cx="92" cy="64" r="12" fill="#141824"/>
+            <circle cx="92" cy="64" r="5" fill="#fbf7ef"/>
+            <path d="M-18 28 H-6 M-24 42 H-8" stroke="#141824" stroke-width="2.5" stroke-linecap="round"/>
+          </g>
+
+          <!-- Speech Bubble -->
+          <g transform="translate(290, 26)">
+            <rect x="0" y="0" width="148" height="54" rx="12" fill="#ffffff" stroke="#141824" stroke-width="2.5"/>
+            <path d="M26 54 L18 68 L42 54" fill="#ffffff" stroke="#141824" stroke-width="2.5" stroke-linejoin="round"/>
+            <text x="14" y="23" fill="#141824" font-family="Space Grotesk, sans-serif" font-weight="700" font-size="12.5">100% In-Browser</text>
+            <text x="14" y="41" fill="#525a70" font-family="Inter, sans-serif" font-weight="500" font-size="11.5">Zero server uploads!</text>
+          </g>
+
+          <!-- Target Flag -->
+          <path d="M415 168 V116" stroke="#141824" stroke-width="3" stroke-linecap="round"/>
+          <path d="M415 116 L445 126 L415 136 Z" fill="#ff5d3b" stroke="#141824" stroke-width="2"/>
+        </svg>
       </div>
     </div>
+  </header>
+
+  <!-- Sticky Chapter Navigation -->
+  <nav class="nav" aria-label="Story Chapters">
+    <div class="nav-inner">
+      <a href="#stage-data" class="active"><b>1</b>The Cargo</a>
+      <a href="#stage-explore"><b>2</b>The Bottlenecks</a>
+      <a href="#stage-optimise"><b>3</b>The Solver Lab</a>
+      <a href="#stage-recommend"><b>4</b>The Playbook</a>
+    </div>
+  </nav>
+
+  <!-- CHAPTERS 1 & 2: SCROLLYTELLING SECTION -->
+  <section class="band" id="scrolly-story">
+    <div class="wrap scrolly-wrap">
+
+      <!-- Left: Scrolling Narrative Cards -->
+      <div class="scrolly-narrative">
+        <article class="apple-glass scrolly-step is-current" id="stage-data" data-beat="1">
+          <span class="step-num">Chapter 01 · Inspect the Manifest</span>
+          <h2>First, check what’s inside the crates</h2>
+          <p class="story-copy">Every supply chain dataset hides cancelled orders, blank cells, and noisy IDs. Drop in your own CSV—or explore our 12,000-row DataCo sample—to audit data health locally.</p>
+
+          <div class="drop" id="drop">
+            <div class="row">
+              <label class="btn pri" for="file">Upload CSV</label>
+              <input type="file" id="file" accept=".csv,.txt,text/csv" hidden>
+              <span class="small mute">or drop a file here</span>
+            </div>
+            <div id="dataInfo" class="small">Loading the sample…</div>
+            <div class="bar" id="pbar" hidden><i></i></div>
+          </div>
+
+          <div id="dqNotes" class="small" style="margin-top:14px"></div>
+        </article>
+
+        <article class="apple-glass scrolly-step" data-beat="2">
+          <span class="step-num">Chapter 01b · Speak the Schema</span>
+          <h2>Pick your formula building blocks</h2>
+          <p class="story-copy">Each column becomes a live variable you can reference later. Click any yellow token below to insert its exact formula name into whichever box you’re editing.</p>
+          <div class="dq" id="colList"></div>
+        </article>
+
+        <article class="apple-glass scrolly-step" id="stage-explore" data-beat="3">
+          <span class="step-num">Chapter 02 · Find the Friction</span>
+          <h2>Where are shipments slipping behind?</h2>
+          <p class="story-copy">Before writing optimization equations, slice the raw orders. Filter out cancelled rows to see true sales volume, profit margins, and late-delivery rates.</p>
+
+          <div class="ctl">
+            <div>
+              <label class="lbl" for="exF">Only rows where <span class="mute">(optional filter)</span></label>
+              <input id="exF" class="ex" placeholder='Order_Status != "CANCELED"' spellcheck="false" autocomplete="off">
+            </div>
+          </div>
+          <div class="tiles" id="tiles"></div>
+        </article>
+
+        <article class="apple-glass scrolly-step" data-beat="4">
+          <span class="step-num">Chapter 02b · Compare &amp; Contrast</span>
+          <h2>Slice by shipping mode &amp; lead time</h2>
+          <p class="story-copy">Use the controls below to pivot the live charts pinned on the right. Notice how certain shipping tiers carry dramatically higher late-delivery risk.</p>
+
+          <div class="ctl" style="margin-top:10px">
+            <div><label class="lbl" for="exD">Group by</label><select id="exD"></select></div>
+            <div><label class="lbl" for="exS">Metric</label><select id="exS"><option value="mean">Average of</option><option value="sum">Total of</option><option value="count">Number of rows</option></select></div>
+            <div><label class="lbl" for="exM">Measure</label><select id="exM"></select></div>
+          </div>
+          <div class="ctl" style="margin-top:10px">
+            <div><label class="lbl" for="exH">Histogram distribution of</label><select id="exH"></select></div>
+          </div>
+        </article>
+      </div>
+
+      <!-- Right: Sticky Visual Stage -->
+      <aside class="apple-glass scrolly-stage" aria-live="polite">
+        <div class="stage-banner">
+          <svg viewBox="0 0 64 64" fill="none" xmlns="http://www.w3.org/2000/svg" aria-hidden="true">
+            <circle cx="32" cy="32" r="28" fill="#ffffff" stroke="#141824" stroke-width="2.5"/>
+            <circle cx="27" cy="27" r="11" fill="#e0f2fe" stroke="#141824" stroke-width="2.5"/>
+            <path d="M35 35 L46 46" stroke="#ff5d3b" stroke-width="4.5" stroke-linecap="round"/>
+            <circle cx="24" cy="24" r="3" fill="#ffffff"/>
+          </svg>
+          <div>
+            <div class="tiny" style="font-weight:700;text-transform:uppercase;letter-spacing:0.04em;color:var(--coral)" id="scrollyChapterTag">Live Visual Stage · Chapter 01</div>
+            <div class="small" style="font-weight:600" id="scrollyCaption">Inspecting raw rows &amp; column health before building the model.</div>
+          </div>
+        </div>
+
+        <div class="stage-panel" id="panel-breakdown">
+          <div style="display:flex;justify-content:space-between;align-items:center">
+            <h3>Category Breakdown</h3>
+            <span class="comic-badge" style="background:var(--mint)">Live Pivot</span>
+          </div>
+          <div class="bars" id="exBars" style="margin-top:10px"></div>
+          <div id="exIns"></div>
+        </div>
+
+        <div class="stage-panel" id="panel-dist">
+          <div style="display:flex;justify-content:space-between;align-items:center">
+            <h3>Value Distribution</h3>
+            <span class="comic-badge" style="background:var(--coral);color:#fff">Histogram</span>
+          </div>
+          <div class="hist" id="exHist" role="img"></div>
+          <div class="hax" id="exHax"></div>
+          <div id="exHins"></div>
+        </div>
+      </aside>
+
+    </div>
+  </section>
+
+  <!-- CHAPTER 3: OPTIMISATION WORKBENCH -->
+  <main class="band" id="stage-optimise">
+    <div class="wrap">
+      <div class="chapter-header">
+        <span class="comic-badge" style="background:var(--cob);color:#fff">Chapter 03</span>
+        <h2>The Optimization Workbench</h2>
+        <span class="mute small">Pick a pre-built supply chain scenario or start from Blank. Every formula updates the solver in real time.</span>
+      </div>
+
+      <div class="tpls" id="tpls"></div>
+
+      <div class="main">
+        <!-- Left: Model Builder Cards -->
+        <div id="builder">
+          <!-- 3a -->
+          <section class="apple-glass step-card">
+            <header>
+              <h2>3a · Shape the decision table</h2>
+              <span class="small mute" id="tblMeta"></span>
+            </header>
+            <p class="mute small" style="margin:0">Each row of this grouped table becomes one decision variable <b>x</b> (for example, each Region × Shipping Mode pair).</p>
+            <label class="lbl" for="f-filter">Keep rows where <span class="mute">(optional)</span></label>
+            <input id="f-filter" class="ex" data-k="prep.filter" placeholder='Order_Status != "CANCELED"' autocomplete="off" spellcheck="false">
+            <span class="lbl">Group by</span>
+            <div class="chips" id="gbChips"></div>
+            <span class="lbl">Summaries per group</span>
+            <div class="grid" id="aggs"></div>
+            <button class="btn sm" data-act="add-agg" style="margin-top:8px">+ Summary</button>
+            <span class="lbl">Calculated fields <span class="mute">(per row)</span></span>
+            <div class="grid" id="ders"></div>
+            <button class="btn sm" data-act="add-der" style="margin-top:8px">+ Calculated field</button>
+            <div class="prev" id="prev"></div>
+          </section>
+
+          <!-- 3b -->
+          <section class="apple-glass step-card">
+            <header>
+              <h2>3b · Business assumptions</h2>
+              <span class="tag">Assumed inputs</span>
+            </header>
+            <p class="mute small" style="margin:0">Define costs, capacities, or targets not present in the CSV. Supports numbers or JSON lookup dictionaries like <code>{"Same Day": 15, "Standard Class": 4}</code>.</p>
+            <div class="grid" id="pars" style="margin-top:12px"></div>
+            <button class="btn sm" data-act="add-par" style="margin-top:8px">+ Assumption</button>
+          </section>
+
+          <!-- 3c -->
+          <section class="apple-glass step-card">
+            <header>
+              <h2>3c · Objective &amp; constraints</h2>
+            </header>
+            <div style="background:rgba(255,190,11,0.16);border:1.5px solid var(--line);border-radius:12px;padding:10px 12px">
+              <div class="small" style="font-weight:700;margin-bottom:6px">Tap a token to insert into active formula box:</div>
+              <div class="chips" id="fieldChips"></div>
+            </div>
+
+            <h3 style="margin-top:18px">Decision variable</h3>
+            <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(145px,1fr));gap:8px">
+              <div><label class="lbl" for="m-vl">Label</label><input id="m-vl" data-k="model.varLabel" placeholder="Units shipped"></div>
+              <div><label class="lbl" for="m-vt">Domain</label><select id="m-vt" data-k="model.varType"><option value="continuous">Continuous</option><option value="integer">Whole number</option><option value="binary">Yes / no (0 or 1)</option></select></div>
+              <div><label class="lbl" for="m-lb">Lower bound</label><input id="m-lb" class="ex" data-k="model.lb" placeholder="0" spellcheck="false"></div>
+              <div><label class="lbl" for="m-ub">Upper bound</label><input id="m-ub" class="ex" data-k="model.ub" placeholder="no limit" spellcheck="false"></div>
+            </div>
+
+            <h3 style="margin-top:20px">Objective</h3>
+            <div style="display:grid;grid-template-columns:145px minmax(0,1fr);gap:8px;align-items:end">
+              <div><label class="lbl" for="m-sense">Goal</label><select id="m-sense" data-k="model.sense"><option value="min">Minimise</option><option value="max">Maximise</option></select></div>
+              <div><label class="lbl" for="m-obj">Σ over rows of ( expression × x )</label><input id="m-obj" class="ex" data-k="model.objective" placeholder="cost_per_unit + late_penalty * late_rate" spellcheck="false"></div>
+            </div>
+            <p class="hint">Combine multiple goals using weights, e.g. <code>cost + w_late * late_rate</code>.</p>
+
+            <h3 style="margin-top:20px">Constraints</h3>
+            <p class="hint" style="margin-top:2px">For each group, sums <code>coefficient × x</code> over matching rows and compares against the right-hand side.</p>
+            <div class="grid" id="cons" style="gap:12px;margin-top:10px"></div>
+            <button class="btn sm" data-act="add-con" style="margin-top:10px">+ Constraint</button>
+
+            <details style="margin-top:20px"><summary style="cursor:pointer"><b>Written-out formulation</b> <span class="mute small">· for your report</span></summary><div id="formul" class="small" style="margin-top:8px"></div></details>
+            <details style="margin-top:10px"><summary style="cursor:pointer"><b>Solver input (LP format)</b></summary><div style="margin-top:8px"><button class="btn sm" data-act="copy-lp">Copy LP</button><pre id="lpTxt" class="mono" style="max-height:280px;overflow:auto;background:var(--glass-bg-strong);padding:10px;border-radius:10px;font-size:12.5px;border:1px solid var(--line)"></pre></div></details>
+
+            <div style="display:flex;flex-wrap:wrap;gap:8px;margin-top:20px;padding-top:14px;border-top:1.5px solid var(--line)">
+              <button class="btn" data-act="copy-model">Copy model (JSON)</button>
+              <button class="btn" data-act="open-load">Paste a model</button>
+              <button class="btn" data-act="restore" id="restoreBtn" hidden>Restore last model</button>
+            </div>
+            <details style="margin-top:14px"><summary style="cursor:pointer"><b>Formula cheat sheet</b></summary>
+              <div class="small" style="margin-top:8px;display:grid;gap:5px">
+                <div><code>+ - * / ^</code> arithmetic · <code>== != &lt; &gt; &lt;= &gt;=</code> compare · <code>and or not</code></div>
+                <div><code>cond ? a : b</code> or <code>if(cond, a, b)</code> · <code>in(Market, "Europe", "LATAM")</code> · <code>contains(Category_Name, "golf")</code></div>
+                <div><code>abs round(x, 2) floor ceil sqrt log exp min(a, b) max(a, b) coalesce(x, 0)</code></div>
+                <div>Column names: spaces become <code>_</code>; or wrap original in backticks: <code>`Order Item Quantity`</code></div>
+                <div>Right-hand sides see each field as a list for the group: <code>sum(units * late_rate)</code>, <code>0.9 * sum(units)</code>, <code>count()</code></div>
+              </div>
+            </details>
+          </section>
+        </div>
+
+        <!-- Right: Sticky Frosted Glass Results Panel -->
+        <aside class="apple-glass res" id="results" aria-live="polite">
+          <div class="resHead">
+            <div style="display:flex;justify-content:space-between;align-items:center">
+              <span class="small" id="rStatus" style="font-weight:700">Waiting for data</span>
+              <span class="comic-badge" style="background:var(--mint)">HiGHS Solver</span>
+            </div>
+            <div class="big" id="rObj">—</div>
+            <div class="small mute" id="rObjLbl"></div>
+            <div class="kpis">
+              <div class="kpi">Decisions<b id="kN">—</b></div>
+              <div class="kpi">Constraints<b id="kC">—</b></div>
+              <div class="kpi">Binding<b id="kB">—</b></div>
+              <div class="kpi">Solve time<b id="kT">—</b></div>
+            </div>
+          </div>
+          <div class="rtabs" role="tablist" id="resTabs">
+            <button class="rtab" role="tab" aria-selected="true" data-rtab="plan">Plan Chart</button>
+            <button class="rtab" role="tab" aria-selected="false" data-rtab="cons">Constraints</button>
+            <button class="rtab" role="tab" aria-selected="false" data-rtab="vars">Decisions</button>
+          </div>
+          <div class="resBody">
+            <div id="rMsg"></div>
+            <div id="rPlan"></div>
+            <div id="rCons" hidden></div>
+            <div id="rVars" hidden></div>
+            <p class="tiny mute" id="solverNote" style="margin-top:18px;padding-top:12px;border-top:1px solid var(--line)"></p>
+          </div>
+        </aside>
+      </div>
+    </div>
+  </main>
+
+  <!-- CHAPTER 4: EXECUTIVE PLAYBOOK & SENSITIVITY LAB -->
+  <section class="band" id="stage-recommend">
+    <div class="wrap">
+      <div class="chapter-header">
+        <span class="comic-badge" style="background:var(--coral);color:#fff">Chapter 04</span>
+        <h2>The Executive Playbook</h2>
+        <span class="mute small">Plain-English recommendations written from your latest optimal plan.</span>
+      </div>
+
+      <div class="recg">
+        <div class="rec">
+          <div style="display:flex;justify-content:flex-end;margin-bottom:8px">
+            <button class="btn sm" data-act="copy-rec">Copy report text</button>
+          </div>
+          <div id="rec"><p class="mute">Solve a model in Chapter 3 to generate recommendations.</p></div>
+        </div>
+
+        <div>
+          <div class="apple-glass card">
+            <h3>Scenario Sandbox</h3>
+            <p class="hint" style="margin-top:2px">Save the current solve, adjust an assumption, and compare outcomes side by side.</p>
+            <div style="display:flex;gap:8px;margin-top:12px">
+              <input id="scName" placeholder="Scenario name (e.g. +20% Capacity)" aria-label="Scenario name">
+              <button class="btn pri" data-act="save-scen">Save</button>
+            </div>
+            <div id="scen" style="margin-top:14px"></div>
+          </div>
+
+          <div class="apple-glass card">
+            <h3>Sensitivity Sweep</h3>
+            <p class="hint" style="margin-top:2px">Re-solve across a range of one assumption to see how the objective responds.</p>
+            <div class="sw2" style="margin-top:12px">
+              <div><label class="lbl" for="swP">Assumption</label><select id="swP"></select></div>
+              <div><label class="lbl" for="swA">From</label><input id="swA" inputmode="decimal"></div>
+              <div><label class="lbl" for="swB">To</label><input id="swB" inputmode="decimal"></div>
+              <div><label class="lbl" for="swN">Steps</label><input id="swN" inputmode="numeric" value="7"></div>
+            </div>
+            <button class="btn" data-act="sweep" style="margin-top:12px">Run sweep</button>
+            <div id="sweep" style="margin-top:14px"></div>
+          </div>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <footer class="band" style="border-top:1.5px solid var(--line);padding-block:24px">
+    <div class="wrap tiny mute">
+      Solver: <a href="https://highs.dev" style="color:inherit">HiGHS</a> (MIT) via WebAssembly · CSV parsing: PapaParse (MIT). Sample data: a 12,000-row extract of <a href="https://data.mendeley.com/datasets/8gx2fvg2k6/5" style="color:inherit">DataCo Smart Supply Chain for Big Data Analysis</a> by Fabian Constante, Fernando Silva and António Pereira (Mendeley Data, 2019), CC BY 4.0. Cost figures in the templates are assumptions, not data.
+    </div>
+  </footer>
+
+  <!-- Mobile Floating Glass Dock -->
+  <div class="dock" id="dock">
+    <span id="dockTxt">Solving…</span>
+    <button class="btn sm pri" data-act="to-res">View Results</button>
   </div>
-</div></section>
 
-<footer class="band" style="border-top:1px solid var(--line);padding-block:20px"><div class="wrap tiny mute">
-Solver: <a href="https://highs.dev" style="color:inherit">HiGHS</a> (MIT) via WebAssembly · CSV parsing: PapaParse (MIT). Sample data: a 12,000-row extract of <a href="https://data.mendeley.com/datasets/8gx2fvg2k6/5" style="color:inherit">DataCo Smart Supply Chain for Big Data Analysis</a> by Fabian Constante, Fernando Silva and António Pereira (Mendeley Data, 2019), CC BY 4.0. Cost figures in the templates are assumptions, not data.
-</div></footer>
+  <!-- Copy / Paste Model Dialog -->
+  <dialog id="dlg">
+    <h3>Paste a model</h3>
+    <p class="small mute">Paste JSON copied with “Copy model”.</p>
+    <textarea id="dlgTxt" rows="10" class="mono" style="font-size:13px"></textarea>
+    <div id="dlgErr" class="small" style="color:var(--bad);min-height:1.4em;margin-top:6px"></div>
+    <div style="display:flex;gap:8px;justify-content:flex-end;margin-top:10px">
+      <button class="btn" data-act="close-dlg">Cancel</button>
+      <button class="btn pri" data-act="load-model">Load</button>
+    </div>
+  </dialog>
 
-<div class="dock" id="dock"><span id="dockTxt">Solving…</span><button class="btn sm" data-act="to-res">Results</button></div>
-
-<style>
-dialog{border:1px solid var(--line);border-radius:10px;background:var(--bg);color:var(--ink);width:min(640px,92vw);padding:18px}
-dialog::backdrop{background:rgba(5,8,20,.5)}
-</style>
-<dialog id="dlg"><h3>Paste a model</h3><p class="small mute">Paste JSON copied with “Copy model”.</p><textarea id="dlgTxt" rows="10" class="mono" style="font-size:13px"></textarea><div id="dlgErr" class="small" style="color:var(--bad);min-height:1.4em"></div><div style="display:flex;gap:8px;justify-content:flex-end"><button class="btn" data-act="close-dlg">Cancel</button><button class="btn pri" data-act="load-model">Load</button></div></dialog>
-
-<script src="https://cdnjs.cloudflare.com/ajax/libs/PapaParse/5.4.1/papaparse.min.js"></script>
-<script src="engine.js"></script>
-<script src="templates.js"></script>
-<script src="https://cdn.jsdelivr.net/npm/highs@1.16.0/build/highs.js"></script>
-<script>
-{
-const E = window.OptEngine, TPL = window.OPT_TEMPLATES;
-const $ = id => document.getElementById(id);
-const esc = v => String(v == null ? '' : v).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
-const clone = o => JSON.parse(JSON.stringify(o));
-const BLANK = { id: 'blank', title: 'Blank model', blurb: 'Start empty and build any LP or integer model on your own data.', prep: { filter: '', groupBy: [], aggs: [], derived: [] }, params: [], model: { sense: 'max', varType: 'continuous', varLabel: 'Decision', objective: '', lb: '0', ub: '', constraints: [] }, compare: '' };
-const ALL = TPL.concat([BLANK]);
-
-let store = null, dataName = '', dataVer = 0, state = null, tplId = '', table = null, tableKey = '', built = null, last = null;
-let solver = null, solverKind = '', lastFocus = null;
-
-// ---------- number formatting ----------
-const nf = (v, d) => { if (v == null || isNaN(v)) return '—'; if (!isFinite(v)) return v > 0 ? '∞' : '−∞'; const a = Math.abs(v); const dd = d != null ? d : a >= 1000 ? 0 : a >= 10 ? 1 : a >= 1 ? 2 : 3; return v.toLocaleString(undefined, { maximumFractionDigits: dd, minimumFractionDigits: 0 }).replace('-', '−'); };
-const big = v => { if (v == null || isNaN(v)) return '—'; const a = Math.abs(v); if (a >= 1e9) return nf(v / 1e9, 2) + 'B'; if (a >= 1e6) return nf(v / 1e6, 2) + 'M'; if (a >= 1e4) return nf(v / 1e3, 1) + 'k'; return nf(v); };
-
-// ---------- solver ----------
-async function loadSolver() {
-  try {
-    if (typeof Module !== 'function') throw new Error('HiGHS script missing');
-    const h = await Module({ locateFile: f => 'https://cdn.jsdelivr.net/npm/highs@1.16.0/build/' + f });
-    h.solve('Maximize\n obj: x1\nSubject To\n c1: x1 <= 1\nEnd', {});
-    solver = lp => h.solve(lp, { time_limit: 60, mip_rel_gap: 1e-4 }); solverKind = 'HiGHS (WebAssembly)';
-  } catch (e) {
-    await new Promise((ok, no) => { const s = document.createElement('script'); s.src = 'https://cdn.jsdelivr.net/npm/javascript-lp-solver@0.4.24/prod/solver.js'; s.onload = ok; s.onerror = no; document.body.appendChild(s); }).catch(() => {});
-    if (window.solver && window.solver.Solve) { const js = window.solver; solver = (lp, b) => E.solveWithJsLP(b, js); solverKind = 'javascript-lp-solver (backup: this browser blocked WebAssembly; integer models stop after 8 s)'; }
-    else { solverKind = 'none'; }
-  }
-  $('solverNote').textContent = 'Solver: ' + solverKind + '. Assumptions are labelled inputs, so results are scenarios, not actual savings.';
-}
-
-// ---------- data loading ----------
-function setInfo(html) { $('dataInfo').innerHTML = html; }
-function progress(f) { const b = $('pbar'); b.hidden = f == null; if (f != null) b.firstElementChild.style.width = Math.round(f * 100) + '%'; }
-async function detectEncoding(file) {
-  try { const buf = await file.slice(0, 2 << 20).arrayBuffer(); new TextDecoder('utf-8', { fatal: true }).decode(buf, { stream: true }); return 'UTF-8'; } catch (e) { return 'ISO-8859-1'; }
-}
-function parseInto(src, opts) {
-  return new Promise((resolve, reject) => {
-    let b = null; const total = opts.size || 0;
-    Papa.parse(src, Object.assign({ skipEmptyLines: true, chunkSize: 4 << 20,
-      chunk(res) { const rows = res.data; if (!b) { b = E.storeBuilder(rows.shift()); } for (const r of rows) b.add(r); if (total) progress(Math.min(1, res.meta.cursor / total)); setInfo('Reading… ' + b.n.toLocaleString() + ' rows'); },
-      complete() { if (!b) return reject(new Error('The file is empty.')); resolve(b.finish()); },
-      error(e) { reject(e); } }, opts.papa || {}));
-  });
-}
-async function loadFile(file) {
-  if (!file) return;
-  progress(0); setInfo('Reading ' + esc(file.name) + '…');
-  try {
-    const encoding = await detectEncoding(file);
-    const s = await parseInto(file, { size: file.size, papa: { encoding } });
-    useStore(s, file.name + (encoding !== 'UTF-8' ? ' (Latin-1 text)' : ''));
-  } catch (e) { progress(null); setInfo('<span style="color:var(--bad)">Could not read that file: ' + esc(e.message || e) + '</span>'); }
-}
-async function loadSample() {
-  try {
-    const r = await fetch('sample.csv'); if (!r.ok) throw new Error('HTTP ' + r.status);
-    const txt = await r.text();
-    const s = await parseInto(txt, {});
-    useStore(s, 'Sample: 12,000 random rows of the DataCo dataset', true);
-  } catch (e) { setInfo('Upload a CSV to begin. (The sample could not load: ' + esc(e.message) + ')'); }
-}
-function useStore(s, name, isSample) {
-  store = s; dataName = name; dataVer++; tableKey = ''; progress(null);
-  setInfo('<b>' + esc(name) + '</b><br><span class="mute">' + s.n.toLocaleString() + ' rows · ' + s.cols.length + ' columns' + (isSample ? ' · upload the full 180k-row file for real figures' : '') + '</span>');
-  dq = null; $('colList').innerHTML = '<p class="small mute" style="padding:10px">Profiling columns…</p>';
-  setTimeout(() => { dq = profile(s); renderDQ(); setupExplore(); }, 30);
-  renderPrep(); schedule(0);
-}
-
-// ---------- state & templates ----------
-function applyTemplate(id) {
-  const t = ALL.find(x => x.id === id) || ALL[0];
-  tplId = t.id; state = { prep: clone(t.prep), params: clone(t.params), model: clone(t.model), compare: t.compare || '' };
-  tableKey = ''; renderAll(); schedule(0);
-}
-function renderTemplates() {
-  $('tpls').innerHTML = ALL.map(t => '<button class="tpl" data-tpl="' + t.id + '" aria-pressed="' + (t.id === tplId) + '"><b>' + esc(t.title) + '</b><span>' + esc(t.blurb) + '</span></button>').join('');
-}
-function setPath(path, val) { const ks = path.split('.'); let o = state; for (let i = 0; i < ks.length - 1; i++) o = o[ks[i]]; o[ks[ks.length - 1]] = val; }
-function getPath(path) { return path.split('.').reduce((o, k) => (o == null ? o : o[k]), state); }
-function bindInputs(root) { root.querySelectorAll('[data-k]').forEach(el => { const v = getPath(el.dataset.k); if (el.type === 'checkbox') el.checked = v !== false; else el.value = v == null ? '' : v; }); }
-
-const colOpts = (sel, numericOnly) => (store ? store.cols : []).filter(c => !numericOnly || c.type === 'number').map(c => '<option value="' + esc(c.id) + '"' + (c.id === sel ? ' selected' : '') + '>' + esc(c.id) + '</option>').join('');
-function chipList(items, rmAct, extra, addAttr, options) {
-  return items.map((g, i) => '<span class="chip">' + esc(g) + '<button aria-label="Remove ' + esc(g) + '" data-act="' + rmAct + '" data-i="' + i + '"' + extra + '>×</button></span>').join('') +
-    '<select aria-label="Add" ' + addAttr + '><option value="">+ add…</option>' + options + '</select>';
-}
-function renderPrep() {
-  if (!state) return;
-  const p = state.prep;
-  $('gbChips').innerHTML = chipList(p.groupBy, 'rm-gb', '', 'data-add="gb"', (store ? store.cols : []).filter(c => !p.groupBy.includes(c.id)).map(c => '<option value="' + esc(c.id) + '">' + esc(c.id) + '</option>').join(''));
-  $('aggs').innerHTML = p.aggs.map((a, i) => '<div class="r-agg"><input aria-label="Summary name" data-k="prep.aggs.' + i + '.name" placeholder="name"><select aria-label="Function" data-k="prep.aggs.' + i + '.fn">' + ['sum', 'mean', 'min', 'max', 'count', 'distinct', 'first'].map(f => '<option>' + f + '</option>').join('') + '</select><select aria-label="Column" data-k="prep.aggs.' + i + '.col">' + (store && !store.cols.some(c => c.id === a.col) ? '<option value="' + esc(a.col) + '">' + esc(a.col) + ' (missing)</option>' : '') + colOpts(a.col) + '</select><button class="x" aria-label="Remove summary" data-act="rm-agg" data-i="' + i + '">×</button></div>').join('') || '<p class="hint">No summaries: each raw row becomes a variable.</p>';
-  $('ders').innerHTML = p.derived.map((d, i) => '<div class="r-der"><input aria-label="Field name" data-k="prep.derived.' + i + '.name" placeholder="name"><input aria-label="Formula" class="ex" data-k="prep.derived.' + i + '.expr" placeholder="profit / units" spellcheck="false"><button class="x" aria-label="Remove field" data-act="rm-der" data-i="' + i + '">×</button></div>').join('');
-  bindInputs($('builder'));
-}
-function renderParams() {
-  $('pars').innerHTML = state.params.map((p, i) => '<div class="r-par"><input aria-label="Assumption name" data-k="params.' + i + '.name" placeholder="name"><input aria-label="Value" class="ex" data-k="params.' + i + '.value" placeholder="10" spellcheck="false"><input aria-label="What it means" data-k="params.' + i + '.note" placeholder="what it means, units, source"><button class="x" aria-label="Remove assumption" data-act="rm-par" data-i="' + i + '">×</button></div>').join('') || '<p class="hint">None yet.</p>';
-  bindInputs($('pars'));
-}
-function groupFields() { if (!table) return state.prep.groupBy.slice(); return table.fields.filter(f => table.rows.length && typeof table.rows[0][f] === 'string'); }
-function renderCons() {
-  const gf = groupFields();
-  $('cons').innerHTML = state.model.constraints.map((c, i) => '<div style="border:1px solid var(--line);border-radius:8px;padding:10px 12px' + (c.enabled === false ? ';opacity:.55' : '') + '">' +
-    '<div style="display:flex;gap:8px;align-items:center"><input type="checkbox" aria-label="Use this constraint" data-k="model.constraints.' + i + '.enabled" style="width:22px;min-height:22px;flex:none"><input aria-label="Constraint name" data-k="model.constraints.' + i + '.name" placeholder="Constraint name" style="font-weight:600"><button class="x" aria-label="Duplicate" title="Duplicate" data-act="dup-con" data-i="' + i + '" style="font-size:16px">⧉</button><button class="x" aria-label="Remove constraint" data-act="rm-con" data-i="' + i + '">×</button></div>' +
-    '<span class="lbl">For each</span><div class="chips">' + chipList(c.forEach || [], 'rm-fe', ' data-c="' + i + '"', 'data-add="fe" data-c="' + i + '"', gf.filter(f => !(c.forEach || []).includes(f)).map(f => '<option>' + esc(f) + '</option>').join('')) + (c.forEach && c.forEach.length ? '' : '<span class="tiny mute">one constraint over all rows</span>') + '</div>' +
-    '<div style="display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr) 76px minmax(0,1.2fr);gap:6px;align-items:end" class="cgrid">' +
-    '<div><label class="lbl">Only rows where</label><input class="ex" data-k="model.constraints.' + i + '.filter" placeholder="all rows" spellcheck="false"></div>' +
-    '<div><label class="lbl">Coefficient × x</label><input class="ex" data-k="model.constraints.' + i + '.coef" placeholder="1" spellcheck="false"></div>' +
-    '<div><label class="lbl">Sign</label><select data-k="model.constraints.' + i + '.sense"><option value="<=">≤</option><option value=">=">≥</option><option value="=">=</option></select></div>' +
-    '<div><label class="lbl">Right-hand side</label><input class="ex" data-k="model.constraints.' + i + '.rhs" placeholder="sum(units)" spellcheck="false"></div></div></div>').join('') || '<p class="hint">No constraints. Bounds alone still apply.</p>';
-  bindInputs($('cons'));
-}
-function renderFieldChips() {
-  const f = table ? table.fields : [];
-  const ps = state.params.filter(p => p.name).map(p => E.ident(p.name));
-  $('fieldChips').innerHTML = f.map(x => '<button class="chip" style="cursor:pointer;padding-right:10px" data-ins="' + esc(x) + '">' + esc(x) + '</button>').join('') + ps.map(x => '<button class="chip" style="cursor:pointer;padding-right:10px;border-style:dashed" data-ins="' + esc(x) + '" title="Assumption">' + esc(x) + '</button>').join('') || '<span class="tiny mute">Fields appear once the table is built.</span>';
-}
-function renderAll() { renderTemplates(); renderPrep(); renderParams(); renderCons(); bindInputs($('builder')); renderFieldChips(); }
-
-// ---------- pipeline ----------
-let timer = 0, exT = 0;
-function schedule(ms) { clearTimeout(timer); setPill('busy', 'Working…'); timer = setTimeout(run, ms == null ? 450 : ms); save(); }
-function setPill(s, t) { $('pill').dataset.s = s; $('pillTxt').textContent = t; $('dockTxt').textContent = t; }
-function run() {
-  if (!state) return;
-  if (!store) { setPill('busy', 'Waiting for data'); return; }
-  const msg = $('rMsg'); msg.innerHTML = '';
-  let params;
-  try {
-    params = E.parseParams(state.params);
-    const key = dataVer + '|' + JSON.stringify(state.prep) + '|' + JSON.stringify(params);
-    if (key !== tableKey) {
-      const before = table ? table.fields.join() : '';
-      table = E.prepare(store, state.prep, params); tableKey = key;
-      renderPreview();
-      if (table.fields.join() !== before) { renderCons(); renderFieldChips(); }
-    }
-  } catch (e) { return fail(e.message, 'Model table'); }
-  renderFormulation();
-  if (!String(state.model.objective || '').trim()) return fail('Write an objective in step 3c: the amount each row adds per unit of x (for example its profit or cost).', 'Objective');
-  try { built = E.buildModel(table, params, state.model); } catch (e) { return fail(e.message, 'Model'); }
-  $('lpTxt').textContent = built.lp.length > 200000 ? built.lp.slice(0, 200000) + '\n… (shortened for display; Copy gives all of it)' : built.lp;
-  if (!solver) { setPill('busy', 'Solver loading…'); setTimeout(run, 500); return; }
-  const t0 = performance.now();
-  let sol;
-  try { sol = solver(built.lp, built); } catch (e) { return fail('The solver stopped: ' + (e.message || e) + '. Check for very large or invalid numbers.', 'Solver'); }
-  const ms = performance.now() - t0;
-  last = { res: E.readSolution(built, sol), ms, params };
-  renderResults();
-  if (last.res.status !== 'Optimal') diagnose(params);
-}
-function fail(text, where) {
-  setPill('bad', where + ' needs attention');
-  $('rStatus').textContent = where + ' · not solved'; $('rObj').textContent = '—'; $('rObjLbl').textContent = '';
-  $('rMsg').innerHTML = '<div class="err">' + esc(text) + '</div>';
-  $('rPlan').innerHTML = $('rCons').innerHTML = $('rVars').innerHTML = '';
-  ['kN', 'kC', 'kB', 'kT'].forEach(k => $(k).textContent = '—');
-  last = null; renderRec();
-}
-function renderPreview() {
-  const rows = table.rows.slice(0, 40), f = table.fields;
-  $('tblMeta').textContent = table.rows.length.toLocaleString() + ' rows → ' + table.rows.length.toLocaleString() + ' decision variables · from ' + table.sourceRows.toLocaleString() + ' data rows';
-  $('prev').innerHTML = '<table><thead><tr>' + f.map(x => '<th class="' + (typeof (rows[0] || {})[x] === 'number' ? 'n' : '') + '">' + esc(x) + '</th>').join('') + '</tr></thead><tbody>' + rows.map(r => '<tr>' + f.map(x => typeof r[x] === 'number' ? '<td class="n">' + nf(r[x]) + '</td>' : '<td>' + esc(r[x]) + '</td>').join('') + '</tr>').join('') + '</tbody></table>' + (table.rows.length > 40 ? '<p class="tiny mute" style="padding:6px 10px;margin:0">First 40 of ' + table.rows.length.toLocaleString() + ' rows</p>' : '');
-}
-function renderFormulation() {
-  const m = state.model, vt = { continuous: 'continuous, ', integer: 'whole numbers, ', binary: '0 or 1' }[m.varType] || '';
-  const ex = s => '<code>' + esc(s || '?') + '</code>';
-  const L = [];
-  L.push('<p><b>Decision:</b> x<sub>i</sub> = ' + esc(m.varLabel || 'decision') + ' for each row i of the model table (' + (table ? table.rows.length.toLocaleString() : '?') + ' rows' + (table && table.groupBy.length ? ', one per ' + esc(table.groupBy.join(' × ')) : '') + ').</p>');
-  L.push('<p><b>' + (m.sense === 'max' ? 'Maximise' : 'Minimise') + '</b> Σ<sub>i</sub> ( ' + ex(m.objective) + ' )<sub>i</sub> · x<sub>i</sub></p>');
-  L.push('<p><b>Subject to</b></p><ul style="margin:0;padding-left:18px">');
-  for (const c of m.constraints) if (c.enabled !== false) L.push('<li>' + esc(c.name || 'constraint') + ': ' + (c.forEach && c.forEach.length ? 'for each ' + esc(c.forEach.join(' × ')) + ', ' : '') + 'Σ<sub>i' + (c.filter ? ' where ' + esc(c.filter) : '') + '</sub> ' + ex(c.coef || '1') + ' · x<sub>i</sub> ' + esc({ '<=': '≤', '>=': '≥', '=': '=' }[c.sense] || c.sense) + ' ' + ex(c.rhs) + '</li>');
-  L.push('<li>Bounds: ' + ex(m.lb || '0') + ' ≤ x<sub>i</sub> ≤ ' + ex(m.ub || '∞') + (vt ? '; x<sub>i</sub> ' + vt.replace(/, $/, '') : '') + '</li></ul>');
-  const ps = state.params.filter(p => p.name);
-  if (ps.length) L.push('<p style="margin-top:8px"><b>Assumed inputs:</b> ' + ps.map(p => esc(p.name) + ' = ' + ex(p.value) + (p.note ? ' (' + esc(p.note) + ')' : '')).join('; ') + '</p>');
-  $('formul').innerHTML = L.join('');
-}
-function label(r) { return table.groupBy.length ? table.groupBy.map(g => r[g]).join(' · ') : 'Row ' + (table.rows.indexOf(r) + 1); }
-function renderResults() {
-  const { res, ms } = last, m = state.model, ok = res.status === 'Optimal';
-  const nBind = res.rows.filter(r => r.binding).length;
-  setPill(ok ? 'ok' : 'bad', ok ? 'Optimal · ' + big(res.objective) : res.status);
-  $('rStatus').textContent = ok ? 'Optimal solution found' : 'No solution: ' + res.status;
-  $('rObj').textContent = ok ? nf(res.objective, 0) : '—';
-  $('rObjLbl').textContent = ok ? (m.sense === 'max' ? 'Maximised' : 'Minimised') + ': Σ (' + m.objective + ') × x' : '';
-  $('kN').textContent = built.N.toLocaleString(); $('kC').textContent = built.cons.length.toLocaleString(); $('kB').textContent = ok ? nBind : '—'; $('kT').textContent = ms < 1000 ? Math.round(ms) + ' ms' : nf(ms / 1000, 1) + ' s';
-  if (!ok) { $('rPlan').innerHTML = $('rCons').innerHTML = $('rVars').innerHTML = ''; renderRec(); return; }
-  // plan chart
-  const numF = table.fields.filter(f => typeof table.rows[0][f] === 'number');
-  if (state.compare && !numF.includes(state.compare)) state.compare = '';
-  const cmp = state.compare;
-  const idx = table.rows.map((_, i) => i).filter(i => Math.abs(res.x[i]) > 1e-9 || (cmp && Math.abs(table.rows[i][cmp]) > 1e-9));
-  idx.sort((a, b) => res.x[b] - res.x[a]);
-  const shown = idx.slice(0, 30);
-  const mx = Math.max(1e-9, ...shown.map(i => Math.max(Math.abs(res.x[i]), cmp ? Math.abs(table.rows[i][cmp]) : 0)));
-  const nz = res.x.filter(v => Math.abs(v) > 1e-9).length;
-  $('rPlan').innerHTML = '<div class="secH"><h3>The plan</h3><label class="small" style="display:flex;gap:6px;align-items:center">Compare with<select data-cmp style="width:auto;min-height:36px;font-size:14px;padding:4px 8px"><option value="">nothing</option>' + numF.map(f => '<option' + (f === cmp ? ' selected' : '') + '>' + esc(f) + '</option>').join('') + '</select></label></div>' +
-    '<p class="small mute" style="margin:0 0 6px">' + nz.toLocaleString() + ' of ' + built.N.toLocaleString() + ' rows get a non-zero ' + esc((m.varLabel || 'x').toLowerCase()) + '.' + (idx.length > 30 ? ' Showing the largest 30.' : '') + '</p>' +
-    '<div class="legend"><span><i class="sw"></i>' + esc(m.varLabel || 'Solution') + '</span>' + (cmp ? '<span><i class="tk"></i>' + esc(cmp) + ' (from data)</span>' : '') + '</div>' +
-    '<div class="bars">' + shown.map(i => { const r = table.rows[i], v = res.x[i], h = cmp ? r[cmp] : null; const w = Math.max(0, v) / mx * 100; return '<div class="brow" title="' + esc(label(r)) + ': ' + nf(v) + (cmp ? ' vs ' + nf(h) + ' ' + esc(cmp) : '') + '"><span class="nm">' + esc(label(r)) + '</span><span class="track"><span class="b" style="width:' + w + '%"></span>' + (cmp ? '<span class="h" style="left:calc(' + Math.max(0, h) / mx * 100 + '% - 1px)"></span>' : '') + '</span><span class="v">' + nf(v) + '</span></div>'; }).join('') + '</div>';
-  // constraints
-  const lp = !built.isMip && res.rows.some(r => !isNaN(r.dual));
-  $('rCons').innerHTML = '<div class="secH"><h3>Constraints</h3><button class="btn sm" data-act="copy-cons">Copy as CSV</button></div><p class="small mute" style="margin:0 0 6px">' + (lp ? 'Shadow price = how much the objective changes if that right-hand side grows by 1.' : 'Integer models have no shadow prices. Switch to continuous to see them.') + '</p>' +
-    '<div class="scroll"><table class="stack"><thead><tr><th>Constraint</th><th class="n">Used</th><th></th><th class="n">Limit</th><th class="n">Slack</th><th>Status</th>' + (lp ? '<th class="n">Shadow price</th>' : '') + '</tr></thead><tbody>' +
-    res.rows.slice(0, 300).map(r => '<tr><td>' + esc(r.name) + (r.label ? ' <span class="mute">· ' + esc(r.label) + '</span>' : '') + '</td><td class="n">' + nf(r.lhs) + '</td><td>' + esc({ '<=': '≤', '>=': '≥', '=': '=' }[r.sense]) + '</td><td class="n">' + nf(r.rhs) + '</td><td class="n">' + nf(r.slack) + '</td><td>' + (r.binding ? '<span class="bd on">Binding</span>' : '<span class="bd off">Slack</span>') + '</td>' + (lp ? '<td class="n">' + nf(r.dual) + '</td>' : '') + '</tr>').join('') + '</tbody></table></div>' + (res.rows.length > 300 ? '<p class="tiny mute">First 300 of ' + res.rows.length + '. Copy gets all.</p>' : '');
-  renderVars();
-  renderRec();
-}
-function renderVars(q) {
-  const { res } = last, cmp = state.compare, m = state.model;
-  q = q == null ? ($('vq') ? $('vq').value : '') : q;
-  const keys = table.groupBy.length ? table.groupBy : table.fields.slice(0, 3);
-  let idx = table.rows.map((_, i) => i);
-  if (q) { const ql = q.toLowerCase(); idx = idx.filter(i => keys.some(k => String(table.rows[i][k]).toLowerCase().includes(ql))); }
-  const lp = !built.isMip;
-  const head = '<div class="secH"><h3>Every decision</h3><div style="display:flex;gap:6px"><input id="vq" placeholder="Search" value="' + esc(q) + '" style="width:160px;min-height:36px;font-size:15px;padding:4px 8px"><button class="btn sm" data-act="copy-vars">Copy as CSV</button></div></div>';
-  const body = '<div class="scroll"><table class="stack"><thead><tr>' + keys.map(k => '<th>' + esc(k) + '</th>').join('') + '<th class="n">' + esc(m.varLabel || 'x') + '</th>' + (cmp ? '<th class="n">' + esc(cmp) + '</th><th class="n">Change</th>' : '') + '<th class="n">Objective coef.</th>' + (lp ? '<th class="n">Reduced cost</th>' : '') + '</tr></thead><tbody>' +
-    idx.slice(0, 200).map(i => { const r = table.rows[i]; return '<tr>' + keys.map(k => '<td>' + (typeof r[k] === 'number' ? nf(r[k]) : esc(r[k])) + '</td>').join('') + '<td class="n"><b>' + nf(res.x[i]) + '</b></td>' + (cmp ? '<td class="n">' + nf(r[cmp]) + '</td><td class="n">' + (r[cmp] ? (res.x[i] >= r[cmp] ? '+' : '') + nf((res.x[i] - r[cmp]) / Math.abs(r[cmp]) * 100, 0) + '%' : '—') + '</td>' : '') + '<td class="n">' + nf(built.obj[i]) + '</td>' + (lp ? '<td class="n">' + nf(res.rc[i]) + '</td>' : '') + '</tr>'; }).join('') + '</tbody></table></div>' + (idx.length > 200 ? '<p class="tiny mute">First 200 of ' + idx.length.toLocaleString() + '. Search, or copy to get all.</p>' : '');
-  const host = $('rVars');
-  if (!$('vq')) host.innerHTML = head + '<div id="vbody"></div>';
-  $('vbody').innerHTML = body;
-}
-function diagnose(params) {
-  const res = last.res; if (res.status !== 'Infeasible') { $('rMsg').innerHTML = '<div class="err">The solver reports “' + esc(res.status) + '”.' + (res.status === 'Unbounded' ? ' The objective can improve forever: add an upper bound or a capacity constraint.' : '') + '</div>'; return; }
-  const culprits = [];
-  const cs = state.model.constraints;
-  cs.forEach((c, k) => {
-    if (c.enabled === false) return;
-    const m2 = clone(state.model); m2.constraints[k].enabled = false;
-    try { const b = E.buildModel(table, params, m2); const s = solver(b.lp, b); if (s.Status === 'Optimal') culprits.push(c.name || 'constraint ' + (k + 1)); } catch (e) {}
-  });
-  let bounds = false;
-  if (!culprits.length) { try { const m3 = clone(state.model); m3.constraints = []; const b = E.buildModel(table, params, m3); bounds = solver(b.lp, b).Status !== 'Optimal'; } catch (e) {} }
-  $('rMsg').innerHTML = '<div class="err"><b>No plan satisfies every constraint.</b>\n' + (culprits.length ? 'Switching off any one of these makes it solvable, so loosen one of them or the assumption it uses: ' + culprits.map(esc).join(', ') + '.' : bounds ? 'Even with no constraints the bounds conflict. Check the lower and upper bounds.' : 'No single constraint is to blame; two or more clash together. Try loosening them one at a time.') + '</div>';
-}
-
-// ---------- stage 1: data quality ----------
-let dq = null;
-function profile(s) {
-  return s.cols.map(c => {
-    const v = c.values; let miss = 0, mn = Infinity, mx = -Infinity, sum = 0, cnt = 0; const u = new Set();
-    for (let i = 0; i < v.length; i++) {
-      const x = v[i];
-      if (c.type === 'number') { if (isNaN(x)) { miss++; continue; } if (x < mn) mn = x; if (x > mx) mx = x; sum += x; cnt++; }
-      else if (x === '') { miss++; continue; }
-      if (u.size <= 100000) u.add(x);
-    }
-    return { id: c.id, name: c.name, type: c.type, miss, uniq: u.size, uniqCapped: u.size > 100000, min: mn, max: mx, mean: cnt ? sum / cnt : NaN, ex: v.find(x => x !== '' && !(typeof x === 'number' && isNaN(x))) };
-  });
-}
-function renderDQ() {
-  const n = store.n;
-  $('colList').innerHTML = '<table class="stack"><thead><tr><th>Column</th><th>Name in formulas</th><th>Type</th><th class="n">Missing</th><th class="n">Distinct</th><th>Range or example</th></tr></thead><tbody>' + dq.map(d =>
-    '<tr><td>' + esc(d.name) + '</td><td><button class="btn ghost sm mono" style="padding:0 6px;min-height:32px" data-ins="' + esc(d.id) + '">' + esc(d.id) + '</button></td><td class="mute">' + d.type + '</td><td class="n"' + (d.miss / n > 0.2 ? ' style="color:var(--bad)"' : '') + '>' + (d.miss ? nf(d.miss / n * 100, 1) + '%' : '0') + '</td><td class="n">' + (d.uniqCapped ? '100k+' : d.uniq.toLocaleString()) + '</td><td class="mute">' + (d.type === 'number' && isFinite(d.min) ? nf(d.min) + ' to ' + nf(d.max) : esc(String(d.ex == null ? '' : d.ex).slice(0, 28))) + '</td></tr>').join('') + '</tbody></table>';
-  const notes = [];
-  const empty = dq.filter(d => d.miss === n), sparse = dq.filter(d => d.miss / n > 0.2 && d.miss < n), consts = dq.filter(d => d.uniq === 1 && d.miss < n), ids = dq.filter(d => d.uniq >= n * 0.95 && d.type === 'text');
-  if (empty.length) notes.push('<b>' + empty.length + ' empty column' + (empty.length > 1 ? 's' : '') + '</b> (' + empty.map(d => esc(d.id)).join(', ') + '): ignore them.');
-  if (sparse.length) notes.push('<b>Mostly missing:</b> ' + sparse.map(d => esc(d.id) + ' (' + nf(d.miss / n * 100, 0) + '%)').join(', ') + '. Avoid these in formulas, or wrap them in <code>coalesce(x, 0)</code>.');
-  if (consts.length) notes.push('<b>Same value in every row:</b> ' + consts.map(d => esc(d.id)).join(', ') + '. They carry no information.');
-  if (ids.length) notes.push('<b>Nearly unique text</b> (IDs, names, addresses): ' + ids.slice(0, 6).map(d => esc(d.id)).join(', ') + (ids.length > 6 ? '…' : '') + '. Don’t group by these.');
-  const st = dq.find(d => d.id === 'Order_Status');
-  if (st) { const v = store.cols.find(c => c.id === 'Order_Status').values; let bad = 0; for (const x of v) if (x === 'CANCELED' || x === 'SUSPECTED_FRAUD') bad++; notes.push('<b>' + nf(bad / n * 100, 1) + '% of order lines</b> are cancelled or suspected fraud. The templates filter these out.'); }
-  $('dqNotes').innerHTML = notes.length ? '<h3 style="margin-bottom:6px">Quality notes</h3><ul style="margin:0;padding-left:18px">' + notes.map(x => '<li style="margin:4px 0">' + x + '</li>').join('') + '</ul>' : '<p class="mute">No empty, constant or mostly-missing columns.</p>';
-}
-
-// ---------- stage 2: explore ----------
-const col = id => store && store.cols.find(c => c.id === id);
-const isBin = id => { const d = dq && dq.find(x => x.id === id); return d && d.type === 'number' && d.min === 0 && d.max === 1 && d.uniq <= 2; };
-let exIdx = null;
-function exFilter() {
-  const f = $('exF').value.trim(); exIdx = null; $('exF').style.borderColor = '';
-  if (!f) return;
-  try { const fn = E.compile(f, 'Filter'); const by = {}; store.cols.forEach(c => by[c.id] = c.values); let i = 0; const env = k => (by[k] ? by[k][i] : undefined); const out = []; for (i = 0; i < store.n; i++) if (fn(env)) out.push(i); exIdx = out; }
-  catch (e) { $('exF').style.borderColor = 'var(--bad)'; $('tiles').innerHTML = '<div class="err">' + esc(e.message) + '</div>'; exIdx = []; }
-}
-function each(fn) { if (exIdx) for (const i of exIdx) fn(i); else for (let i = 0; i < store.n; i++) fn(i); }
-const money = v => (v < 0 ? '−' : '') + '$' + big(Math.abs(v));
-function setupExplore() {
-  const dims = dq.filter(d => d.type === 'text' && d.uniq >= 2 && d.uniq <= 60);
-  const nums = dq.filter(d => d.type === 'number' && d.miss < store.n && d.uniq > 1);
-  const pick = (list, pref) => (list.find(d => d.id === pref) || list[0] || {}).id || '';
-  $('exD').innerHTML = dims.map(d => '<option value="' + esc(d.id) + '">' + esc(d.id) + ' (' + d.uniq + ')</option>').join('') || '<option value="">no suitable text column</option>';
-  $('exM').innerHTML = nums.map(d => '<option value="' + esc(d.id) + '">' + esc(d.id) + '</option>').join('');
-  $('exH').innerHTML = nums.map(d => '<option value="' + esc(d.id) + '">' + esc(d.id) + '</option>').join('');
-  $('exD').value = pick(dims, 'Shipping_Mode'); $('exM').value = pick(nums, 'Late_delivery_risk'); $('exH').value = pick(nums, 'Days_for_shipping_real');
-  $('exS').value = 'mean';
-  renderExplore();
-}
-function renderExplore() {
-  if (!store || !dq) return;
-  exFilter(); if (exIdx && !exIdx.length && $('exF').style.borderColor) return;
-  const n = exIdx ? exIdx.length : store.n, t = [];
-  t.push(['Order lines', n.toLocaleString(), exIdx ? nf(n / store.n * 100, 1) + '% of all rows' : store.cols.length + ' columns']);
-  const S = col('Sales'), P = col('Order_Profit_Per_Order'), L = col('Late_delivery_risk'), R = col('Days_for_shipping_real'), D = col('Days_for_shipment_scheduled'), Q = col('Order_Item_Quantity');
-  if (S) { let s = 0, p = 0; each(i => { s += S.values[i] || 0; if (P) p += P.values[i] || 0; }); t.push(['Sales', money(s), Q ? (() => { let q = 0; each(i => q += Q.values[i] || 0); return q.toLocaleString() + ' units'; })() : '']); if (P) t.push(['Profit', money(p), nf(p / s * 100, 1) + '% margin']); }
-  if (L) { let l = 0; each(i => l += L.values[i] || 0); t.push(['Delivered late', nf(l / n * 100, 1) + '%', 'of order lines']); }
-  if (R && D) { let r = 0, d = 0; each(i => { r += R.values[i] || 0; d += D.values[i] || 0; }); t.push(['Average delay', (r - d >= 0 ? '+' : '') + nf((r - d) / n, 2) + ' days', nf(r / n, 2) + ' actual vs ' + nf(d / n, 2) + ' planned']); }
-  if (t.length < 3) dq.filter(d => d.type === 'number' && d.uniq > 1).slice(0, 4 - t.length).forEach(d => { const c = col(d.id); let s = 0, k = 0; each(i => { const x = c.values[i]; if (!isNaN(x)) { s += x; k++; } }); t.push(['Average ' + d.id, nf(s / k), 'over ' + k.toLocaleString() + ' rows']); });
-  $('tiles').innerHTML = t.map(x => '<div class="tile"><div class="t">' + esc(x[0]) + '</div><div class="v">' + esc(x[1]) + '</div><div class="s">' + esc(x[2]) + '</div></div>').join('');
-  // breakdown
-  const dc = col($('exD').value), mc = col($('exM').value), st = $('exS').value;
-  $('exM').disabled = st === 'count';
-  if (dc) {
-    const g = new Map(); each(i => { const k = dc.values[i]; let o = g.get(k); if (!o) g.set(k, o = { s: 0, c: 0, n: 0 }); o.n++; if (mc && st !== 'count') { const x = mc.values[i]; if (!isNaN(x)) { o.s += x; o.c++; } } });
-    const pct = st === 'mean' && mc && isBin(mc.id);
-    const rows = [...g.entries()].map(([k, o]) => ({ k, v: st === 'count' ? o.n : st === 'sum' ? o.s : o.c ? o.s / o.c : NaN, n: o.n })).filter(r => !isNaN(r.v)).sort((a, b) => b.v - a.v);
-    const fmt = v => (pct ? nf(v * 100, 1) + '%' : st === 'count' ? v.toLocaleString() : nf(v));
-    const mx = Math.max(1e-12, ...rows.map(r => Math.abs(r.v)));
-    const what = st === 'count' ? 'order lines' : (st === 'mean' ? (pct ? 'share with ' : 'average ') : 'total ') + mc.id;
-    $('exBars').innerHTML = '<div class="tiny mute">' + esc(what[0].toUpperCase() + what.slice(1)) + ' by ' + esc(dc.id) + (rows.length > 20 ? ' · top 20 of ' + rows.length : '') + '</div>' + rows.slice(0, 20).map(r => '<div class="brow" title="' + esc(r.k) + ': ' + fmt(r.v) + ' · ' + r.n.toLocaleString() + ' rows"><span class="nm">' + esc(r.k || '(blank)') + '</span><span class="track"><span class="b" style="width:' + Math.max(0, r.v) / mx * 100 + '%"></span></span><span class="v">' + fmt(r.v) + '</span></div>').join('');
-    let ins = '';
-    if (rows.length >= 2) { const hi = rows[0], lo = rows[rows.length - 1]; ins = '<b>' + esc(hi.k) + '</b> is highest at ' + fmt(hi.v) + ' and <b>' + esc(lo.k) + '</b> lowest at ' + fmt(lo.v) + (lo.v > 0 ? ', a ' + nf(hi.v / lo.v, 1) + '× gap.' : '.'); if (st !== 'count') { const big1 = [...rows].sort((a, b) => b.n - a.n)[0]; ins += ' The largest group, ' + esc(big1.k) + ' (' + nf(big1.n / n * 100, 0) + '% of rows), sits at ' + fmt(big1.v) + '.'; } }
-    $('exIns').innerHTML = ins ? '<p class="insight">' + ins + '</p>' : '';
-  }
-  // distribution
-  const hc = col($('exH').value), dd = hc && dq.find(d => d.id === hc.id);
-  if (hc) {
-    const vals = []; each(i => { const x = hc.values[i]; if (!isNaN(x)) vals.push(x); });
-    vals.sort((a, b) => a - b);
-    const q = p => vals[Math.min(vals.length - 1, Math.floor(p * (vals.length - 1)))];
-    let bins = [], labels;
-    if (dd.uniq <= 30) { const m = new Map(); for (const x of vals) m.set(x, (m.get(x) || 0) + 1); bins = [...m.entries()].sort((a, b) => a[0] - b[0]).map(([k, c]) => ({ lo: k, hi: k, c })); labels = [nf(bins[0].lo), nf(bins[bins.length - 1].lo)]; }
-    else { const lo = q(0.01), hi = q(0.99), B = 24, w = (hi - lo) / B || 1; bins = Array.from({ length: B }, (_, k) => ({ lo: lo + k * w, hi: lo + (k + 1) * w, c: 0 })); for (const x of vals) { const k = Math.min(B - 1, Math.max(0, Math.floor((x - lo) / w))); bins[k].c++; } labels = [nf(lo) + (q(0) < lo ? ' (and below)' : ''), nf(hi) + (q(1) > hi ? ' (and above)' : '')]; }
-    const mxc = Math.max(1, ...bins.map(b => b.c));
-    $('exHist').innerHTML = bins.map(b => '<span style="height:' + b.c / mxc * 100 + '%" title="' + (b.lo === b.hi ? nf(b.lo) : nf(b.lo) + ' to ' + nf(b.hi)) + ': ' + b.c.toLocaleString() + ' rows (' + nf(b.c / vals.length * 100, 1) + '%)"></span>').join('');
-    $('exHist').setAttribute('aria-label', 'Distribution of ' + hc.id);
-    $('exHax').innerHTML = dd.uniq <= 14 ? bins.map(b => '<span style="flex:1 1 0;text-align:center">' + nf(b.lo) + '</span>').join('') : '<span>' + esc(labels[0]) + '</span><span>' + esc(labels[1]) + '</span>';
-    $('exHax').style.gap = '2px';
-    const mean = vals.reduce((s, x) => s + x, 0) / vals.length;
-    $('exHins').innerHTML = vals.length ? '<p class="insight">Average ' + nf(mean) + ', median ' + nf(q(0.5)) + '. The middle half of rows lies between ' + nf(q(0.25)) + ' and ' + nf(q(0.75)) + '.' + (dd.miss ? ' ' + dd.miss.toLocaleString() + ' rows are blank.' : '') + '</p>' : '';
-  }
-}
-
-// ---------- stage 4: recommendations ----------
-function measuresOf(tbl, x, cmp) {
-  const f = state.prep.aggs.filter(a => a.fn === 'mean').map(a => E.ident(a.name)).concat(state.prep.derived.map(d => E.ident(d.name)));
-  return [...new Set(f)].filter(k => tbl.rows.length && typeof tbl.rows[0][k] === 'number' && k !== cmp).map(k => {
-    let sx = 0, sw = 0, hx = 0, hw = 0;
-    tbl.rows.forEach((r, i) => { const v = r[k]; if (!isFinite(v)) return; if (x[i] > 0) { sx += x[i] * v; sw += x[i]; } if (cmp && r[cmp] > 0) { hx += r[cmp] * v; hw += r[cmp]; } });
-    return { k, plan: sw ? sx / sw : NaN, hist: hw ? hx / hw : NaN };
-  });
-}
-const pctCh = (a, b) => (b ? (a - b) / Math.abs(b) * 100 : NaN);
-const chg = (a, b) => { const p = pctCh(a, b); return isNaN(p) ? '' : ' (' + (p >= 0 ? '+' : '−') + nf(Math.abs(p), Math.abs(p) < 1 ? 2 : Math.abs(p) < 10 ? 1 : 0) + '%)'; };
-function paramsIn(text) { const ids = new Set((String(text || '').match(/[A-Za-z_][A-Za-z0-9_]*/g) || [])); return state.params.filter(p => p.name && ids.has(E.ident(p.name))); }
-function renderRec() {
-  const box = $('rec');
-  if (!last || last.res.status !== 'Optimal') { box.innerHTML = last ? '<div class="err">No recommendation: the model has no solution (' + esc(last.res.status) + '). Fix it in stage 3; the message there says which constraint to loosen.</div>' : '<p class="mute">Solve a model in stage 3 to see recommendations.</p>'; renderSweepOpts(); return; }
-  const { res } = last, m = state.model, cmp = state.compare, x = res.x, vl = (m.varLabel || 'x').toLowerCase();
-  const H = [];
-  // headline
-  let lead = 'The best plan ' + (m.sense === 'max' ? 'reaches ' : 'brings the objective down to ') + '<b>' + nf(res.objective, 0) + '</b>.';
-  let histObj = NaN;
-  if (cmp) {
-    histObj = table.rows.reduce((s, r, i) => s + built.obj[i] * (r[cmp] || 0), 0);
-    const better = m.sense === 'max' ? res.objective - histObj : histObj - res.objective;
-    const hx = table.rows.map(r => r[cmp] || 0);
-    const broken = [...new Set(built.cons.filter(c => { const l = c.terms.reduce((s2, [i, a]) => s2 + a * hx[i], 0), tol = 1e-6 * Math.max(1, Math.abs(c.rhs)); return c.sense === '<=' ? l > c.rhs + tol : c.sense === '>=' ? l < c.rhs - tol : Math.abs(l - c.rhs) > tol; }).map(c => c.name))];
-    const outB = hx.some((v, i) => v < built.lb[i] - 1e-9 || v > built.ub[i] + 1e-9);
-    if (broken.length || outB) {
-      lead += ' The current pattern (' + esc(cmp) + ') scores ' + nf(histObj, 0) + ', but it breaks ' + (broken.length ? 'these constraints: ' + broken.map(esc).join(', ') : 'the bounds') + (broken.length && outB ? ' and the bounds' : '') + ', so it isn’t allowed under these assumptions. The plan is the best one that fits' + (better < 0 ? '; meeting the limits costs ' + nf(-better, 0) + chg(res.objective, histObj) + '.' : ', and still beats it by ' + nf(better, 0) + '.');
-      H.push('<p class="lead">' + lead + '</p>');
-      histObj = NaN;
-    } else
-    lead += ' Keeping the current pattern (' + esc(cmp) + ') would score ' + nf(histObj, 0) + ' on the same assumptions, so the plan is <b>' + nf(Math.abs(better), 0) + (better >= 0 ? ' better' : ' worse') + chg(res.objective, histObj).replace(/[()]/g, '').replace(/^ /, ' (') + (isNaN(pctCh(res.objective, histObj)) ? '' : ')') + '</b>.';
-  }
-  if (!H.length) H.push('<p class="lead">' + lead + '</p>');
-  if (built.isMip && m.varType === 'binary') {
-    const yes = table.rows.filter((_, i) => x[i] > 0.5).map(label), no = table.rows.filter((_, i) => !(x[i] > 0.5)).map(label);
-    H.push('<h3>Decision</h3><p><b>Choose (' + yes.length + '):</b> ' + yes.map(esc).join(', ') + '.</p>' + (no.length ? '<p><b>Drop (' + no.length + '):</b> ' + no.map(esc).join(', ') + '.</p>' : ''));
-  }
-  // by dimension
-  const dims = table.groupBy.filter(g => new Set(table.rows.map(r => r[g])).size <= 15);
-  const moves = [];
-  if (!(m.varType === 'binary')) dims.forEach(g => {
-    const agg = new Map(); table.rows.forEach((r, i) => { const k = r[g]; const o = agg.get(k) || { p: 0, h: 0 }; o.p += x[i] || 0; o.h += cmp ? r[cmp] || 0 : 0; agg.set(k, o); });
-    const rows = [...agg.entries()].sort((a, b) => (b[1].h || b[1].p) - (a[1].h || a[1].p));
-    const tp = rows.reduce((s, r) => s + r[1].p, 0), th = rows.reduce((s, r) => s + r[1].h, 0);
-    rows.forEach(([k, o]) => moves.push({ g, k, p: o.p, h: o.h, d: o.p - o.h }));
-    H.push('<h3>Plan by ' + esc(g) + '</h3><div class="scroll"><table class="stack"><thead><tr><th>' + esc(g) + '</th><th class="n">Plan</th><th class="n">Share</th>' + (cmp ? '<th class="n">Now (' + esc(cmp) + ')</th><th class="n">Change</th>' : '') + '</tr></thead><tbody>' + rows.map(([k, o]) => '<tr><td>' + esc(k) + '</td><td class="n">' + nf(o.p) + '</td><td class="n">' + nf(tp ? o.p / tp * 100 : 0, 1) + '%</td>' + (cmp ? '<td class="n">' + nf(o.h) + '</td><td class="n ' + (o.p >= o.h ? 'up' : 'dn') + '">' + (o.h ? (o.p >= o.h ? '+' : '−') + nf(Math.abs(pctCh(o.p, o.h)), 0) + '%' : (o.p ? 'new' : '—')) + '</td>' : '') + '</tr>').join('') + '<tr><td><b>Total</b></td><td class="n"><b>' + nf(tp) + '</b></td><td class="n">100%</td>' + (cmp ? '<td class="n"><b>' + nf(th) + '</b></td><td class="n">' + (th ? chg(tp, th).replace(/[() ]/g, '') : '') + '</td>' : '') + '</tr></tbody></table></div>');
-  });
-  // actions
-  const acts = [];
-  if (cmp && moves.length) {
-    moves.filter(mv => Math.abs(mv.d) > 1e-6 && Math.abs(mv.d) >= 0.02 * Math.max(1, Math.max(...moves.map(z => Math.abs(z.h))))).sort((a, b) => Math.abs(b.d) - Math.abs(a.d)).slice(0, 5).forEach(mv => {
-      acts.push((mv.d > 0 ? '<b>Increase</b> ' : mv.p < 1e-6 ? '<b>Stop</b> ' : '<b>Reduce</b> ') + esc(mv.g) + ' = ' + esc(mv.k) + ': ' + nf(mv.h) + ' → ' + nf(mv.p) + ' ' + esc(vl) + (mv.h ? chg(mv.p, mv.h) : '') + '.');
-    });
-  }
-  const zero = table.rows.filter((_, i) => !(x[i] > 1e-9)).length;
-  if (!acts.length && m.varType !== 'binary') acts.push('The plan uses ' + (table.rows.length - zero) + ' of ' + table.rows.length + ' options; ' + zero + ' get nothing.');
-  if (acts.length) H.splice(1, 0, '<h3>What to change</h3><ol>' + acts.map(a => '<li>' + a + '</li>').join('') + '</ol>');
-  // measures
-  const ms = measuresOf(table, x, cmp).filter(q => isFinite(q.plan));
-  if (ms.length) H.push('<h3>Effect on per-unit measures</h3><p class="hint" style="margin:0 0 6px">Averages weighted by ' + esc(vl) + (cmp ? ', plan vs now' : '') + '.</p><ul>' + ms.map(q => { const p = isBin(q.k) || /rate|share|risk/i.test(q.k); const f = v => (p && v <= 1 && v >= 0 ? nf(v * 100, 1) + '%' : nf(v)); return '<li><code>' + esc(q.k) + '</code>: ' + (cmp && isFinite(q.hist) ? f(q.hist) + ' → <b>' + f(q.plan) + '</b>' + chg(q.plan, q.hist) : '<b>' + f(q.plan) + '</b>') + '</li>'; }).join('') + '</ul>');
-  // binding constraints
-  const fam = new Map(); res.rows.forEach(r => { const o = fam.get(r.src) || { name: r.name, rows: [] }; o.rows.push(r); fam.set(r.src, o); });
-  const lim = [], slack = [];
-  for (const [ci, f] of fam) {
-    const c = m.constraints[ci], b = f.rows.filter(r => r.binding || (built.isMip && Math.abs(r.slack) <= 1e-3 * Math.max(1, Math.abs(r.rhs))));
-    const rel = paramsIn((c.rhs || '') + ' ' + (c.coef || '') + ' ' + (c.filter || ''));
-    const relTxt = rel.length ? ' It depends on ' + rel.map(p => '<code>' + esc(p.name) + '</code> = ' + esc(p.value) + ' <span class="tag">assumed</span>').join(', ') + '.' : '';
-    if (!b.length) { slack.push(esc(f.name)); continue; }
-    let s = '<b>' + esc(f.name) + '</b>' + (f.rows.length > 1 ? ' is tight in ' + b.length + ' of ' + f.rows.length + ' groups' + (b.length <= 4 ? ' (' + b.map(r => esc(r.label)).join(', ') + ')' : '') : ' is tight') + '.';
-    if (c.sense === '=') s += ' It is a fixed requirement.';
-    else if (!built.isMip) {
-      const top = b.filter(r => isFinite(r.dual)).sort((p, q) => Math.abs(q.dual) - Math.abs(p.dual))[0];
-      if (top && Math.abs(top.dual) > 1e-9) { const good = m.sense === 'max' ? top.dual > 0 : top.dual < 0; s += ' Raising its limit' + (top.label ? ' for ' + esc(top.label) : '') + ' by 1 would ' + (good ? 'improve' : 'worsen') + ' the objective by <b>' + nf(Math.abs(top.dual)) + '</b>: what one more unit of this limit is worth.'; }
-    } else s += ' Loosen it and re-solve to see what it costs you.';
-    lim.push({ s: s + relTxt, w: built.isMip ? b.length : Math.max(0, ...b.map(r => Math.abs(r.dual) || 0)) });
-  }
-  if (lim.length || slack.length) H.push('<h3>What limits the plan</h3>' + (lim.length ? '<ul>' + lim.sort((a, b) => b.w - a.w).map(l => '<li>' + l.s + '</li>').join('') + '</ul>' : '<p>No constraint is tight: the bounds on each row decide the plan.</p>') + (slack.length ? '<p class="small mute">Not binding at these settings: ' + slack.join(', ') + '. Tightening them a little costs nothing.</p>' : ''));
-  // caveats
-  const cav = [];
-  const ap = state.params.filter(p => p.name);
-  if (ap.length) cav.push('Assumed inputs, not in the data: ' + ap.map(p => '<code>' + esc(p.name) + '</code> = ' + esc(p.value) + (p.note ? ' (' + esc(p.note) + ')' : '')).join('; ') + '. Test the key ones with the sensitivity sweep.');
-  if (/^Sample/.test(dataName)) cav.push('This runs on a 12,000-row sample. Upload the full dataset before quoting figures.');
-  if (cmp) cav.push('“Now” is the historical ' + esc(cmp) + ' from the data, scored with the same assumed costs.');
-  if (built.isMip) cav.push('Whole-number or yes/no models have no shadow prices; use scenarios to price a change.');
-  cav.push('These are teaching scenarios, not actual company savings.');
-  H.push('<h3>Caveats</h3><ul class="small">' + cav.map(c => '<li>' + c + '</li>').join('') + '</ul>');
-  box.innerHTML = H.join('');
-  renderSweepOpts();
-}
-
-// ---------- scenarios ----------
-let scen = []; try { scen = JSON.parse(localStorage.getItem('scopt-scen') || '[]'); } catch (e) {}
-function renderScen() {
-  if (!scen.length) { $('scen').innerHTML = '<p class="small mute">No saved scenarios yet.</p>'; return; }
-  const base = scen[0], keys = [...new Set(scen.flatMap(s => s.ms.map(q => q.k)))].slice(0, 3);
-  const diff = s => Object.keys(s.params).filter(k => String(s.params[k]) !== String(base.params[k])).map(k => k + ' = ' + s.params[k]).join(', ') || (s === base ? 'baseline' : 'same assumptions');
-  $('scen').innerHTML = '<div class="scroll"><table class="stack"><thead><tr><th>Scenario</th><th>Changed</th><th class="n">Objective</th><th class="n">vs first</th>' + keys.map(k => '<th class="n">' + esc(k) + '</th>').join('') + '<th></th></tr></thead><tbody>' + scen.map((s, i) => '<tr><td><b>' + esc(s.name) + '</b></td><td class="small">' + esc(diff(s)) + '</td><td class="n">' + (s.status === 'Optimal' ? nf(s.obj, 0) : esc(s.status)) + '</td><td class="n">' + (i && s.status === 'Optimal' && base.status === 'Optimal' ? chg(s.obj, base.obj).replace(/[() ]/g, '') : '') + '</td>' + keys.map(k => { const q = s.ms.find(z => z.k === k); return '<td class="n">' + (q ? nf(q.plan, 3) : '') + '</td>'; }).join('') + '<td><button class="x" style="width:36px;height:36px" aria-label="Delete scenario" data-act="rm-scen" data-i="' + i + '">×</button></td></tr>').join('') + '</tbody></table></div>';
-}
-function saveScen() {
-  if (!last) return;
-  const nm = $('scName').value.trim() || 'Scenario ' + (scen.length + 1);
-  const params = {}; state.params.forEach(p => { if (p.name) params[p.name] = p.value; });
-  scen.push({ name: nm, status: last.res.status, obj: last.res.objective, params, ms: last.res.status === 'Optimal' ? measuresOf(table, last.res.x, '').map(q => ({ k: q.k, plan: q.plan })) : [] });
-  $('scName').value = ''; try { localStorage.setItem('scopt-scen', JSON.stringify(scen)); } catch (e) {}
-  renderScen();
-}
-
-// ---------- sensitivity sweep ----------
-function renderSweepOpts() {
-  const sel = $('swP'), cur = sel.value;
-  const ps = state.params.filter(p => p.name && String(p.value).trim() !== '' && isFinite(+p.value));
-  const sig = ps.map(p => p.name).join('|');
-  if (sel.dataset.sig === sig) return; sel.dataset.sig = sig; $('sweep').innerHTML = '';
-  sel.innerHTML = ps.map(p => '<option>' + esc(p.name) + '</option>').join('') || '<option value="">no numeric assumptions</option>';
-  if (ps.some(p => p.name === cur)) sel.value = cur;
-  swDefaults();
-}
-function swDefaults() { const p = state.params.find(q => q.name === $('swP').value); if (!p) return; const v = +p.value; $('swA').value = v ? +(v * 0.5).toPrecision(3) : 0; $('swB').value = v ? +(v * 1.5).toPrecision(3) : 1; }
-async function runSweep(btn) {
-  const pn = $('swP').value, a = +$('swA').value, b = +$('swB').value, k = Math.max(2, Math.min(25, Math.round(+$('swN').value) || 7));
-  const out = $('sweep');
-  if (!pn || !isFinite(a) || !isFinite(b) || !store || !solver) { out.innerHTML = '<p class="small" style="color:var(--bad)">Pick a numeric assumption and a valid range.</p>'; return; }
-  btn.disabled = true; const pts = [];
-  for (let j = 0; j < k; j++) {
-    const v = +(a + (b - a) * j / (k - 1)).toPrecision(6);
-    out.innerHTML = '<p class="small mute">Solving ' + (j + 1) + ' of ' + k + '…</p>';
-    await new Promise(r => setTimeout(r, 0));
-    try {
-      const arr = state.params.map(p => (p.name === pn ? Object.assign({}, p, { value: String(v) }) : p));
-      const params = E.parseParams(arr), tb = E.prepare(store, state.prep, params), bm = E.buildModel(tb, params, state.model), s = solver(bm.lp, bm);
-      pts.push({ v, st: s.Status, obj: s.Status === 'Optimal' ? s.ObjectiveValue : NaN });
-    } catch (e) { pts.push({ v, st: 'Error: ' + e.message, obj: NaN }); }
-  }
-  btn.disabled = false;
-  const ok = pts.filter(p => isFinite(p.obj)), lo = Math.min(...ok.map(p => p.obj)), hi = Math.max(...ok.map(p => p.obj));
-  const curV = +(state.params.find(p => p.name === pn) || {}).value;
-  let ins = '';
-  if (ok.length >= 2) { const f = ok[0], l = ok[ok.length - 1]; ins = 'Moving <code>' + esc(pn) + '</code> from ' + nf(f.v) + ' to ' + nf(l.v) + ' changes the best objective from ' + nf(f.obj, 0) + ' to ' + nf(l.obj, 0) + chg(l.obj, f.obj) + '.'; const flat = Math.abs(hi - lo) <= 1e-6 * Math.max(1, Math.abs(hi)); if (flat) ins += ' The plan doesn’t react to this assumption in that range.'; }
-  const inf = pts.filter(p => !isFinite(p.obj));
-  if (inf.length) ins += ' No solution at ' + inf.map(p => nf(p.v)).join(', ') + '.';
-  out.innerHTML = '<div class="tiny mute">Best objective at each value of ' + esc(pn) + ' · ' + (state.model.sense === 'max' ? 'higher is better' : 'lower is better') + '</div><div class="bars" style="margin-top:6px">' + pts.map(p => '<div class="brow" style="grid-template-columns:5em minmax(0,1fr) 6.5em' + (Math.abs(p.v - curV) < 1e-9 ? ';font-weight:600' : '') + '"><span class="nm">' + nf(p.v) + (Math.abs(p.v - curV) < 1e-9 ? ' ●' : '') + '</span><span class="track">' + (isFinite(p.obj) ? '<span class="b" style="width:' + (hi > lo ? 8 + (p.obj - lo) / (hi - lo) * 92 : 60) + '%"></span>' : '') + '</span><span class="v">' + (isFinite(p.obj) ? big(p.obj) : '<span style="color:var(--bad)">' + esc(p.st.split(':')[0]) + '</span>') + '</span></div>').join('') + '</div>' + (ins ? '<p class="insight">' + ins + '</p>' : '') + '<p class="tiny mute">Bars start at the lowest value in the sweep (' + big(lo) + '), so differences look larger than they are. ● marks the current value.</p>';
-}
-
-// ---------- persistence ----------
-function save() { try { localStorage.setItem('scopt-model', JSON.stringify({ tplId, state })); } catch (e) {} }
-function stored() { try { return JSON.parse(localStorage.getItem('scopt-model') || 'null'); } catch (e) { return null; } }
-function loadState(obj) {
-  if (!obj || !obj.prep || !obj.model) throw new Error('That isn’t a model from this tool.');
-  state = { prep: Object.assign({ filter: '', groupBy: [], aggs: [], derived: [] }, obj.prep), params: obj.params || [], model: Object.assign(clone(BLANK.model), obj.model), compare: obj.compare || '' };
-  tplId = ''; tableKey = ''; renderAll(); schedule(0);
-}
-const toCSV = rows => rows.map(r => r.map(v => { const s = v == null || (typeof v === 'number' && isNaN(v)) ? '' : String(v); return /[",\n]/.test(s) ? '"' + s.replace(/"/g, '""') + '"' : s; }).join(',')).join('\n');
-async function copy(text, btn) { try { await navigator.clipboard.writeText(text); flash(btn, 'Copied'); } catch (e) { $('dlgTxt').value = text; $('dlgErr').textContent = 'Your browser blocked copying. Select the text below and copy it yourself.'; $('dlg').showModal(); } }
-function flash(btn, t) { if (!btn) return; const o = btn.textContent; btn.textContent = t; setTimeout(() => btn.textContent = o, 1200); }
-
-// ---------- events ----------
-document.addEventListener('focusin', e => { if (e.target.matches && e.target.matches('input.ex,input[data-k]')) lastFocus = e.target; });
-document.addEventListener('input', e => {
-  const el = e.target;
-  if (el.id === 'vq') { renderVars(el.value); return; }
-  if (el.id === 'exF') { clearTimeout(exT); exT = setTimeout(renderExplore, 500); return; }
-  if (['scName', 'swA', 'swB', 'swN'].includes(el.id)) return;
-  if (el.dataset && el.dataset.k && el.tagName === 'INPUT' && el.type !== 'checkbox') { setPath(el.dataset.k, el.value); if (el.dataset.k.startsWith('params.') && el.dataset.k.endsWith('.name')) renderFieldChips(); schedule(); }
-});
-document.addEventListener('change', e => {
-  const el = e.target;
-  if (el.id === 'file') { loadFile(el.files[0]); el.value = ''; return; }
-  if (el.hasAttribute('data-cmp')) { state.compare = el.value; renderResults(); save(); return; }
-  if (['exD', 'exS', 'exM', 'exH'].includes(el.id)) { renderExplore(); return; }
-  if (el.id === 'swP') { swDefaults(); return; }
-  if (el.dataset.add === 'gb' && el.value) { state.prep.groupBy.push(el.value); renderPrep(); schedule(); return; }
-  if (el.dataset.add === 'fe' && el.value) { const c = state.model.constraints[+el.dataset.c]; (c.forEach = c.forEach || []).push(el.value); renderCons(); schedule(); return; }
-  if (el.dataset.k) { setPath(el.dataset.k, el.type === 'checkbox' ? el.checked : el.value); if (el.type === 'checkbox') renderCons(); schedule(); }
-});
-document.addEventListener('click', e => {
-  const t = e.target.closest('[data-tpl],[data-act],[data-ins]'); if (!t) return;
-  if (t.dataset.tpl) { applyTemplate(t.dataset.tpl); return; }
-  if (t.dataset.ins) { const el = lastFocus; if (!el || !document.body.contains(el)) return; const s = el.selectionStart ?? el.value.length, en = el.selectionEnd ?? s; el.value = el.value.slice(0, s) + t.dataset.ins + el.value.slice(en); el.focus(); el.setSelectionRange(s + t.dataset.ins.length, s + t.dataset.ins.length); el.dispatchEvent(new Event('input', { bubbles: true })); return; }
-  const a = t.dataset.act, i = +t.dataset.i, M = state && state.model, P = state && state.prep;
-  if (a === 'rm-gb') { P.groupBy.splice(i, 1); renderPrep(); schedule(); }
-  else if (a === 'add-agg') { P.aggs.push({ name: 'new_' + (P.aggs.length + 1), fn: 'sum', col: store ? (store.cols.find(c => c.type === 'number') || store.cols[0]).id : '' }); renderPrep(); schedule(); }
-  else if (a === 'rm-agg') { P.aggs.splice(i, 1); renderPrep(); schedule(); }
-  else if (a === 'add-der') { P.derived.push({ name: 'field_' + (P.derived.length + 1), expr: '' }); renderPrep(); }
-  else if (a === 'rm-der') { P.derived.splice(i, 1); renderPrep(); schedule(); }
-  else if (a === 'add-par') { state.params.push({ name: 'assumption_' + (state.params.length + 1), value: '0', note: '' }); renderParams(); renderFieldChips(); }
-  else if (a === 'rm-par') { state.params.splice(i, 1); renderParams(); renderFieldChips(); schedule(); }
-  else if (a === 'add-con') { M.constraints.push({ name: 'Constraint ' + (M.constraints.length + 1), forEach: [], filter: '', coef: '1', sense: '<=', rhs: '' }); renderCons(); }
-  else if (a === 'dup-con') { M.constraints.splice(i + 1, 0, Object.assign(clone(M.constraints[i]), { name: M.constraints[i].name + ' (copy)' })); renderCons(); schedule(); }
-  else if (a === 'rm-con') { M.constraints.splice(i, 1); renderCons(); schedule(); }
-  else if (a === 'rm-fe') { M.constraints[+t.dataset.c].forEach.splice(i, 1); renderCons(); schedule(); }
-  else if (a === 'copy-lp') copy(built ? built.lp : '', t);
-  else if (a === 'copy-model') copy(JSON.stringify(state, null, 1), t);
-  else if (a === 'open-load') { $('dlgTxt').value = ''; $('dlgErr').textContent = ''; $('dlg').showModal(); }
-  else if (a === 'close-dlg') $('dlg').close();
-  else if (a === 'load-model') { try { loadState(JSON.parse($('dlgTxt').value)); $('dlg').close(); } catch (err) { $('dlgErr').textContent = err.message; } }
-  else if (a === 'restore') { const s = stored(); if (s) { loadState(s.state); tplId = s.tplId || ''; renderTemplates(); } }
-  else if (a === 'copy-rec') copy($('rec').innerText, t);
-  else if (a === 'save-scen') saveScen();
-  else if (a === 'rm-scen') { scen.splice(i, 1); try { localStorage.setItem('scopt-scen', JSON.stringify(scen)); } catch (e) {} renderScen(); }
-  else if (a === 'sweep') runSweep(t);
-  else if (a === 'to-res') $('results').scrollIntoView({ behavior: 'smooth' });
-  else if (a === 'copy-cons' && last) copy(toCSV([['constraint', 'group', 'used', 'sign', 'limit', 'slack', 'binding', 'shadow_price']].concat(last.res.rows.map(r => [r.name, r.label, r.lhs, r.sense, r.rhs, r.slack, r.binding ? 'yes' : 'no', r.dual]))), t);
-  else if (a === 'copy-vars' && last) copy(toCSV([table.fields.concat([state.model.varLabel || 'x', 'objective_coef', 'reduced_cost'])].concat(table.rows.map((r, k) => table.fields.map(f => r[f]).concat([last.res.x[k], built.obj[k], last.res.rc[k]])))), t);
-});
-const drop = $('drop');
-['dragenter', 'dragover'].forEach(ev => drop.addEventListener(ev, e => { e.preventDefault(); drop.classList.add('over'); }));
-['dragleave', 'drop'].forEach(ev => drop.addEventListener(ev, e => { e.preventDefault(); drop.classList.remove('over'); }));
-drop.addEventListener('drop', e => { const f = e.dataTransfer.files[0]; if (f) loadFile(f); });
-
-// ---------- start ----------
-if (stored()) $('restoreBtn').hidden = false;
-renderScen();
-applyTemplate(TPL[0].id);
-loadSolver().then(() => schedule(0));
-loadSample();
-}
-</script>
+  <!-- Dependencies & Modular Application Script -->
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/PapaParse/5.4.1/papaparse.min.js"></script>
+  <script src="engine.js"></script>
+  <script src="templates.js"></script>
+  <script src="https://cdn.jsdelivr.net/npm/highs@1.16.0/build/highs.js"></script>
+  <script src="app.js"></script>
 </body>
 </html>
